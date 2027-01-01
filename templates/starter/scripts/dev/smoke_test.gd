@@ -34,7 +34,9 @@ func _run() -> void:
 
 	var app: EraApp = node.get("app")
 	_assert(app != null, "EraApp 创建成功")
-	_assert(app.root_ui != null, "默认 UI 已构建")
+	_assert(app.root_ui == node.get_node("UI") and app.status_label != null and app.block_renderer != null and app.console_view != null, "EraApp 绑定 main.tscn 内既有场景 UI 节点")
+	var side_stats: Label = node.get_node("UI/RootVBox/BodySplit/SidePanel/SideMargin/SideVBox/StatsLabel")
+	_assert(side_stats != null and side_stats.text.contains("金币：300"), "main.tscn 侧边状态节点由真实数据驱动")
 	var imported_kojo := ResourceLoader.load("res://data/kojo/opening.erakojo")
 	_assert(imported_kojo is EraKojoResource and (imported_kojo as EraKojoResource).labels.has("start"), ".erakojo 经插件导入器编译为 EraKojoResource 后可由 ResourceLoader 直接加载")
 

@@ -29,6 +29,8 @@ func _initialize() -> void:
 	_report("kojo dry run sandbox, label start & condition filter")
 	_test_mod_registry()
 	_report("mod registry validation, semver filter, hashed dir & safe zip install")
+	_test_scene_ui_binding()
+	_report("scene-based UI root_ui binding & default .tscn instantiation")
 
 	print("\n=== RESULT: %d passed, %d failed ===" % [passed, failed])
 	for f in _failures:
@@ -453,3 +455,39 @@ func _test_mod_registry() -> void:
 
 	var zhash_bad: Dictionary = reg.install_zip(zip_ok_path, install_root.path_join("zips2"), "f".repeat(64))
 	check(not bool(zhash_bad["ok"]), "install_zip 整包 sha256 不匹配时拒绝解压")
+
+
+func _test_scene_ui_binding() -> void:
+	var custom_root := MarginContainer.new()
+	var lbl := Label.new()
+	lbl.name = "StatusLabel"
+	custom_root.add_child(lbl)
+	var con := EraConsoleView.new()
+	con.name = "ConsoleView"
+	custom_root.add_child(con)
+	var title := Label.new()
+	title.name = "PhaseTitle"
+	custom_root.add_child(title)
+	var br := EraBlockRenderer.new()
+	br.name = "BlockRenderer"
+	custom_root.add_child(br)
+
+	var app := EraApp.new()
+	app.bind_root_ui(custom_root)
+	check(app.root_ui == custom_root and app.status_label == lbl and app.console_view == con and app.block_renderer == br and app.phase_title_label == title, "bind_root_ui 保留创作者场景节点并绑定既有引用")
+	var fired: Array = []
+	app.external_action_handler = func(a: Variant) -> void: fired.append(a)
+	br.block_action.emit("custom_act")
+	check(fired == ["custom_act"], "场景内 BlockRenderer 信号经 EraApp 路由到 action 处理")
+
+	var scene := load("res://addons/era/ui/scenes/era_default_ui.tscn") as PackedScene
+	check(scene != null, "内置 era_default_ui.tscn 可作为 PackedScene 加载")
+	var app2 := EraApp.new()
+	if scene != null:
+		var inst := scene.instantiate() as Control
+		app2.bind_root_ui(inst)
+		check(inst != null and app2.console_view != null and app2.block_renderer != null, "era_default_ui.tscn 实例化后按节点名完成绑定")
+		inst.free()
+	custom_root.free()
+	app.free()
+	app2.free()

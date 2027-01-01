@@ -11,17 +11,20 @@ var _token_seq: int = 0
 var _built: bool = false
 
 
+func _ready() -> void:
+	_ensure_built()
+
+
 func _ensure_built() -> void:
 	if _built:
 		return
 	_built = true
+	custom_minimum_size = Vector2(0, 180)
 	_rt = RichTextLabel.new()
 	_rt.bbcode_enabled = true
 	_rt.scroll_following = true
 	_rt.selection_enabled = true
-	_rt.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rt.custom_minimum_size = Vector2(0, 180)
+	_rt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_rt)
 	_rt.meta_clicked.connect(_on_meta_clicked)
 

@@ -3,23 +3,42 @@ extends Node
 
 ## 框架组合根：负责把 EraContext、UI 层、存档、Mod、口上播放装配在一起。
 ## 不使用全局单例，创作者在场景里放一个 EraApp（或直接 new 后 add_child）即可。
-## 默认 UI 提供「上方滚动文本流 + 下方声明式按钮区」，典型 Era 布局零配置可用；
-## 也可关闭 auto_build_default_ui 完全使用自定义场景界面（订阅 ctx.phases.phase_changed / ctx.kojo 信号）。
+## 界面优先来自场景：在 .tscn 里搭好节点后赋给 root_ui（或调用 bind_root_ui），
+## 框架会按节点名绑定 StatusLabel / ConsoleView / PhaseTitle / BlockRenderer（位置与外观由 .tscn 决定）。
+## 未指定 root_ui 且开启 auto_build_default_ui 时，自动实例化 ui_scene（默认 era_default_ui.tscn）。
 
 signal ui_message(text: String)
+signal view_rendered
 
 @export var auto_build_default_ui: bool = true
-@export var save_dir: String = "user://saves"
-@export var mods_dir: String = "user://mods"
+@export var ui_scene: PackedScene = null
+@export var save_dir: String = "user://saves":
+	set(value):
+		save_dir = value
+		if save_mgr != null:
+			save_mgr.save_dir = value
+@export var mods_dir: String = "user://mods":
+	set(value):
+		mods_dir = value
+		if mod_mgr != null:
+			mod_mgr.mods_dir = value
 @export var theme_preset: EraThemePreset = null
-@export var allow_gdscript_mods: bool = false
-@export var extra_mod_dirs: Array = []
+@export var allow_gdscript_mods: bool = false:
+	set(value):
+		allow_gdscript_mods = value
+		if mod_mgr != null:
+			mod_mgr.allow_gdscript_mods = value
+@export var extra_mod_dirs: Array = []:
+	set(value):
+		extra_mod_dirs = value
+		if mod_mgr != null:
+			mod_mgr.extra_mod_dirs = value
 
 var ctx: EraContext
 var save_mgr: EraSaveManager
 var mod_mgr: EraModManager
 
-var root_ui: Control
+@export var root_ui: Control
 var status_label: Label
 var console_view: EraConsoleView
 var phase_title_label: Label
@@ -49,10 +68,10 @@ func _ready() -> void:
 	mod_mgr.allow_gdscript_mods = allow_gdscript_mods
 	ctx.phases.phase_changed.connect(_on_phase_changed)
 	_bind_kojo_ui()
-	if auto_build_default_ui and root_ui == null:
-		build_default_ui()
 	if root_ui != null:
-		root_ui.theme = theme_preset.build_theme() if theme_preset != null else EraThemePreset.new().build_theme()
+		bind_root_ui(root_ui)
+	elif auto_build_default_ui:
+		build_default_ui()
 
 
 func _exit_tree() -> void:
@@ -62,38 +81,53 @@ func _exit_tree() -> void:
 
 
 func build_default_ui() -> void:
-	root_ui = MarginContainer.new()
-	root_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root_ui.add_theme_constant_override("margin_left", 16)
-	root_ui.add_theme_constant_override("margin_right", 16)
-	root_ui.add_theme_constant_override("margin_top", 12)
-	root_ui.add_theme_constant_override("margin_bottom", 12)
-	add_child(root_ui)
+	if root_ui == null:
+		var scene := ui_scene if ui_scene != null else load("res://addons/era/ui/scenes/era_default_ui.tscn") as PackedScene
+		if scene != null:
+			var inst := scene.instantiate()
+			if inst is Control:
+				root_ui = inst as Control
+				add_child(root_ui)
+	if root_ui != null:
+		bind_root_ui(root_ui)
 
-	var vbox := VBoxContainer.new()
-	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 8)
-	root_ui.add_child(vbox)
 
-	status_label = Label.new()
-	vbox.add_child(status_label)
-
-	console_view = EraConsoleView.new()
-	console_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	console_view.size_flags_stretch_ratio = 1.2
-	vbox.add_child(console_view)
-
-	phase_title_label = Label.new()
-	vbox.add_child(phase_title_label)
-
-	block_renderer = EraBlockRenderer.new()
-	block_renderer.size_flags_vertical = Control.SIZE_SHRINK_END
-	vbox.add_child(block_renderer)
-	block_renderer.block_action.connect(_on_block_action)
-
+## 绑定场景中已有的 UI 根节点：保留 .tscn 的全部布局与节点结构，只接管数据与信号。
+func bind_root_ui(ui: Control) -> void:
+	if ui == null:
+		return
+	root_ui = ui
+	status_label = _find_ui_node(ui, "StatusLabel", "Label") as Label
+	console_view = _find_ui_node(ui, "ConsoleView", "") as EraConsoleView
+	if console_view == null:
+		console_view = _find_typed(ui, "EraConsoleView") as EraConsoleView
+	phase_title_label = _find_ui_node(ui, "PhaseTitle", "Label") as Label
+	block_renderer = _find_ui_node(ui, "BlockRenderer", "") as EraBlockRenderer
+	if block_renderer == null:
+		block_renderer = _find_typed(ui, "EraBlockRenderer") as EraBlockRenderer
+	if block_renderer != null and not block_renderer.block_action.is_connected(_on_block_action):
+		block_renderer.block_action.connect(_on_block_action)
 	root_ui.theme = theme_preset.build_theme() if theme_preset != null else EraThemePreset.new().build_theme()
 	refresh_status()
 	_refresh_current_view()
+
+
+static func _find_ui_node(base: Node, node_name: String, type_name: String) -> Node:
+	var named := base.find_child(node_name, true, false)
+	if named != null and (type_name.is_empty() or named.get_class() == type_name or (named.get_script() != null)):
+		return named
+	return null
+
+
+static func _find_typed(base: Node, script_class: String) -> Node:
+	for c in base.get_children():
+		var sc: Script = c.get_script() as Script
+		if sc != null and sc.get_global_name() == StringName(script_class):
+			return c
+		var deep := _find_typed(c, script_class)
+		if deep != null:
+			return deep
+	return null
 
 
 func set_status_text(text_s: String) -> void:
@@ -121,6 +155,7 @@ func show_blocks(blocks: Array, title_s: String = "") -> void:
 		phase_title_label.text = title_s
 	if block_renderer != null:
 		block_renderer.render_blocks(blocks)
+	view_rendered.emit()
 
 
 func start_phase(phase_id: String, p_args: Dictionary = {}) -> EraPhase:

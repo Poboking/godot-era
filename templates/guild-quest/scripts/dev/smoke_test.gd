@@ -34,7 +34,10 @@ func _run() -> void:
 	await process_frame
 
 	var app: EraApp = node.get("app")
-	_assert(app != null and app.root_ui != null, "EraApp 与默认 UI 就绪")
+	_assert(app != null and app.root_ui != null, "EraApp 与场景 UI 就绪")
+	_assert(app.root_ui == node.get_node("UI") and app.console_view != null, "EraApp 绑定 main.tscn 内既有 UI 节点")
+	var party_lbl: Label = node.get_node("UI/RootVBox/BodySplit/PartyPanel/PartyMargin/PartyVBox/PartyLabel")
+	_assert(party_lbl != null and party_lbl.text.contains("有效战力"), "main.tscn 队伍面板节点由真实数据驱动")
 
 	var opening := ResourceLoader.load("res://data/kojo/opening.erakojo")
 	_assert(opening is EraKojoResource and (opening as EraKojoResource).labels.has("start"), "开场 .erakojo 已导入为 EraKojoResource")

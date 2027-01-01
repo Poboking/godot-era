@@ -1,6 +1,110 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://addons/era/era_app.gd" id="2_app"]
+[ext_resource type="Script" path="res://addons/era/ui/era_console_view.gd" id="3_console"]
+[ext_resource type="Script" path="res://addons/era/ui/era_block_renderer.gd" id="4_blocks"]
 
-[node name="Main" type="Node"]
+[sub_resource type="Theme" id="Theme_default"]
+default_font_size = 16
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("Theme_default")
 script = ExtResource("1_main")
+
+[node name="UI" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="UI"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderBar" type="HBoxContainer" parent="UI/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StatusLabel" type="Label" parent="UI/RootVBox/HeaderBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Day 1 · Turn 1"
+
+[node name="GameBadge" type="Label" parent="UI/RootVBox/HeaderBar"]
+layout_mode = 2
+text = "社团经营物语"
+
+[node name="SaveLoadTopButton" type="Button" parent="UI/RootVBox/HeaderBar"]
+layout_mode = 2
+text = "存档管理"
+
+[node name="BodySplit" type="HBoxContainer" parent="UI/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="RosterPanel" type="PanelContainer" parent="UI/RootVBox/BodySplit"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="RosterMargin" type="MarginContainer" parent="UI/RootVBox/BodySplit/RosterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="RosterVBox" type="VBoxContainer" parent="UI/RootVBox/BodySplit/RosterPanel/RosterMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RosterTitle" type="Label" parent="UI/RootVBox/BodySplit/RosterPanel/RosterMargin/RosterVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "社员名册（点击卡片互动）"
+
+[node name="RosterScroll" type="ScrollContainer" parent="UI/RootVBox/BodySplit/RosterPanel/RosterMargin/RosterVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_horizontal = 3
+
+[node name="RosterBox" type="VBoxContainer" parent="UI/RootVBox/BodySplit/RosterPanel/RosterMargin/RosterVBox/RosterScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="MainColumn" type="VBoxContainer" parent="UI/RootVBox/BodySplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ConsoleView" type="Control" parent="UI/RootVBox/BodySplit/MainColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("3_console")
+
+[node name="PhaseTitle" type="Label" parent="UI/RootVBox/BodySplit/MainColumn"]
+layout_mode = 2
+text = "社团主页"
+
+[node name="BlockRenderer" type="Control" parent="UI/RootVBox/BodySplit/MainColumn"]
+layout_mode = 2
+size_flags_vertical = 8
+script = ExtResource("4_blocks")
+
+[node name="EraApp" type="Node" parent="."]
+script = ExtResource("2_app")
+auto_build_default_ui = false

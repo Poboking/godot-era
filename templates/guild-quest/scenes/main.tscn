@@ -1,6 +1,100 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://addons/era/era_app.gd" id="2_app"]
+[ext_resource type="Script" path="res://addons/era/ui/era_console_view.gd" id="3_console"]
+[ext_resource type="Script" path="res://addons/era/ui/era_block_renderer.gd" id="4_blocks"]
 
-[node name="Main" type="Node"]
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_main")
+
+[node name="UI" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="UI"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderBar" type="HBoxContainer" parent="UI/RootVBox"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="UI/RootVBox/HeaderBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Day 1 · Turn 1"
+
+[node name="PhaseTitle" type="Label" parent="UI/RootVBox/HeaderBar"]
+layout_mode = 2
+text = "公会大厅"
+
+[node name="BodySplit" type="HBoxContainer" parent="UI/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="PartyPanel" type="PanelContainer" parent="UI/RootVBox/BodySplit"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+
+[node name="PartyMargin" type="MarginContainer" parent="UI/RootVBox/BodySplit/PartyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="PartyVBox" type="VBoxContainer" parent="UI/RootVBox/BodySplit/PartyPanel/PartyMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PartyTitle" type="Label" parent="UI/RootVBox/BodySplit/PartyPanel/PartyMargin/PartyVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "冒险小队"
+
+[node name="PartyLabel" type="Label" parent="UI/RootVBox/BodySplit/PartyPanel/PartyMargin/PartyVBox"]
+layout_mode = 2
+autowrap_mode = 2
+text = "队伍加载中…"
+
+[node name="PartyDivider" type="HSeparator" parent="UI/RootVBox/BodySplit/PartyPanel/PartyMargin/PartyVBox"]
+layout_mode = 2
+
+[node name="TipLabel" type="Label" parent="UI/RootVBox/BodySplit/PartyPanel/PartyMargin/PartyVBox"]
+layout_mode = 2
+autowrap_mode = 2
+text = "点击右侧委托即可结算。账簿页为独立场景 res://scenes/ledger_page.tscn。"
+
+[node name="MainColumn" type="VBoxContainer" parent="UI/RootVBox/BodySplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ConsoleView" type="Control" parent="UI/RootVBox/BodySplit/MainColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("3_console")
+
+[node name="BlockRenderer" type="Control" parent="UI/RootVBox/BodySplit/MainColumn"]
+layout_mode = 2
+size_flags_vertical = 8
+script = ExtResource("4_blocks")
+
+[node name="EraApp" type="Node" parent="."]
+script = ExtResource("2_app")
+auto_build_default_ui = false

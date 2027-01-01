@@ -1,0 +1,28 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/era/ui/components/era_save_slot_row.gd" id="1_row"]
+
+[node name="EraSaveSlotRow" type="PanelContainer"]
+script = ExtResource("1_row")
+
+[node name="Row" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SlotLabel" type="Label" parent="Row"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "1 号槽位"
+
+[node name="StateLabel" type="Label" parent="Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "空槽位"
+
+[node name="SaveButton" type="Button" parent="Row"]
+layout_mode = 2
+text = "保存"
+
+[node name="LoadButton" type="Button" parent="Row"]
+layout_mode = 2
+text = "读取"

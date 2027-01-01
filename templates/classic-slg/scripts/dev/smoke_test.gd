@@ -37,6 +37,8 @@ func _run() -> void:
 
 	var app: EraApp = main_node.get("app")
 	_assert(app != null, "EraApp 已装配")
+	_assert(app.root_ui == main_node.get_node("UI") and app.block_renderer != null, "EraApp 绑定 main.tscn 场景 UI")
+	_assert((main_node.get("_roster_cards") as Dictionary).size() == 2, "左侧名册由角色卡组件实例填充 2 张")
 	# 开场口上：资金 600，选 humble（选项 0）加 100 -> 700
 	for i in 5:
 		if app.ctx.kojo.is_waiting_choice():
@@ -108,6 +110,20 @@ func _run() -> void:
 	for slot in ["deep_ui_slot", "kojo_mid_slot"]:
 		sm.delete_slot(slot)
 	sm.save_dir = "user://saves"
+
+	# 顶栏「存档管理」按钮打开 save_load_page.tscn，3 个槽位行组件就绪后关闭
+	main_node.call("open_save_load_page")
+	await process_frame
+	var save_page: EraScreenPage = null
+	for c in app.get_children():
+		if c is EraScreenPage and c.name == "SaveLoadPage":
+			save_page = c
+	_assert(save_page != null, "存档管理 .tscn 弹页已挂载")
+	if save_page != null:
+		var r1 := save_page.get_node("Center/Panel/Margin/VBox/Slot1")
+		_assert(r1 != null and str(r1.get("slot")) == "1", "存档页内嵌槽位组件实例属性正确")
+		save_page.close({})
+		await process_frame
 
 	main_node.queue_free()
 	await process_frame

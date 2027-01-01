@@ -56,9 +56,21 @@ $custom = "D:/DSH/oss/godot/bin/godot.windows.template_debug.x86_64.console.exe"
 
 ## 模板
 
-- **`templates/starter`**：最小起步工程（`EraApp` 默认 UI、`.erakojo` 开场剧情与选项、存读档）。
-- **`templates/classic-slg`**：经典回合制社团经营 SLG（角色培养、好感事件、能力升级、商店分页、礼物背包、Mod 注入活动与价格钩子、跨口上/跨子界面游标级存读档）。
-- **`templates/guild-quest`**：非 18+ 奇幻冒险公会经营模板（奇幻委托板、疲劳与战力纯规则函数、`.tres` 委托与 `EraCharacterDef` 队员原型、内置 L1 示例 Mod 委托注入、`EraScreenPage` 账簿页契约、条件分支口上）。
+- **`templates/starter`**：最小起步工程。主界面是可直接在编辑器里拖动修改的 `scenes/main.tscn` 原生节点树（左侧引导员档案看板 + 右侧文本流与按钮），配 `.erakojo` 开场剧情与存读档。
+- **`templates/classic-slg`**：经典回合制社团经营 SLG（角色培养、好感事件、能力升级、商店分页、礼物背包、Mod 注入活动与价格钩子、跨口上/跨子界面游标级存读档）。左侧名册使用 `EraCharacterCard` 角色卡组件，顶栏「存档管理」打开由 3 个 `EraSaveSlotRow` 组件拼成的 `scenes/save_load_page.tscn`。
+- **`templates/guild-quest`**：非 18+ 奇幻冒险公会经营模板（奇幻委托板、疲劳与战力纯规则函数、`.tres` 委托与 `EraCharacterDef` 队员原型、内置 L1 示例 Mod 委托注入、条件分支口上）。左侧队伍栏在 `main.tscn` 内直接编辑，账簿页 `scenes/ledger_page.tscn` 全部为场景内节点。
+
+### 可视化界面与组件用法
+
+模板主场景不再由代码拼 UI：`main.tscn` 里摆好真实节点，`EraApp`（场景树中的节点，`auto_build_default_ui = false`）通过 `app.bind_root_ui($UI)` 接管绑定：
+
+- 按节点名识别 `StatusLabel`（`Label`）、`ConsoleView`（`EraConsoleView`）、`PhaseTitle`（`Label`）、`BlockRenderer`（`EraBlockRenderer`），位置与外观完全由 `.tscn` 决定，改名或换类型不存在的节点不影响其余绑定。
+- 若想让 `EraApp` 自动生成界面：保持 `auto_build_default_ui = true`，它会实例化 `ui_scene`（默认 `res://addons/era/ui/scenes/era_default_ui.tscn`，也可在检查器换成你自己的 `.tscn`）。
+- 自定义侧边栏/状态栏：在 `.tscn` 里加 `Label` 等节点，监听 `app.view_rendered` 信号刷新文本（模板左侧看板即此写法）。
+- 可拖拽复用的组件场景（位于 `res://addons/era/ui/components/`）：
+  - `era_character_card.tscn`（`EraCharacterCard`）：角色卡，拖进任意容器后调 `bind_character(ch)` 或 `bind_text(title, body)`，按钮信号 `action_pressed(char_id)`；`button_text` / `show_button` 可在检查器配置。
+  - `era_save_slot_row.tscn`（`EraSaveSlotRow`）：存读档行，检查器填 `slot`，脚本里调 `bind_app(app, caption)` 即自动读写档，也可只监听 `save_requested` / `load_requested` 信号。
+- 自定义弹页：根节点脚本继承 `EraScreenPage`，在 `.tscn` 里摆好控件并连接按钮到 `close(...)`，数据在 `_ready` 里从 `page_args` 读取；用 `app.open_screen_page(场景, 参数)` 打开（参考 `guild-quest` 账簿页与 `classic-slg` 存档页）。
 
 兼容度、`.erakojo` 指令全集与 Legacy ERB 桥边界见 [docs/compatibility.md](docs/compatibility.md)。模板 zip 可从 GitHub Releases 下载，解压后用官方 Godot 4.8 导入 `project.godot` 即可。
 

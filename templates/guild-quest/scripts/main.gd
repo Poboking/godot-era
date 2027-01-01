@@ -1,18 +1,20 @@
-extends Node
+extends Control
 
 ## Guild Quest 主入口：非 18+ 奇幻公会经营模板，官方原版 Godot 4.8 直接运行。
-## 示范：EraCharacterDef .tres 静态原型 -> 运行期 JSON 队伍、委托 .tres + Mod L1 合并、EraScreenPage 页面契约、口上插值与分支。
+## 界面节点在 scenes/main.tscn 中可视化编辑；EraApp 只负责绑定与刷新数据。
 
 const HomePhase = preload("res://scripts/phases/home_phase.gd")
 
 var app: EraApp
 
+@onready var _party_label: Label = $UI/RootVBox/BodySplit/PartyPanel/PartyMargin/PartyVBox/PartyLabel
+
 
 func _ready() -> void:
-	app = EraApp.new()
-	app.auto_build_default_ui = true
+	app = $EraApp as EraApp
 	app.extra_mod_dirs = ["res://data/mods"]
-	add_child(app)
+	app.bind_root_ui($UI)
+	app.view_rendered.connect(_refresh_party_panel)
 	app.mod_mgr.enabled_ids = ["guild.sample_quests"]
 	app.mod_mgr.load_enabled(app.ctx, ["guild.sample_quests"])
 
@@ -44,8 +46,20 @@ func _ready() -> void:
 	app.ctx.game.set_var("party", party)
 	app.ctx.game.set_var("ledger", [])
 	app.print_line("星灯冒险者公会开张！纯 GDScript 编写，官方 Godot 4.8 直接运行。")
+	_refresh_party_panel()
 	app.start_phase("home")
 
 	var opening := EraKojoCompiler.load_compiled("res://data/kojo/opening.erakojo", "opening")
 	if opening != null:
 		app.play_kojo(opening, "start", func() -> void: app.start_phase("home"))
+
+
+func _refresh_party_panel() -> void:
+	if _party_label == null or app == null:
+		return
+	var party: Array = app.ctx.game.get_var("party", []) as Array
+	var lines: PackedStringArray = ["总有效战力：%d\n" % GuildRules.effective_power(party)]
+	for m in party:
+		var d: Dictionary = m
+		lines.append("· %s\n  战力 %d｜疲劳 %d/100" % [str(d.get("name", "?")), int(d.get("power", 0)), int(d.get("fatigue", 0))])
+	_party_label.text = "\n".join(lines)
