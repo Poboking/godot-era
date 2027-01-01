@@ -6,8 +6,9 @@
 
 - `addons/era/`：纯 GDScript 框架源（唯一权威）。可在官方原版 Godot 4.8 运行，禁止依赖 `modules/era` 才能启动原生游戏。
 - `templates/<name>/`：完整独立 Godot 工程，内置同步好的 `addons/era` 副本，clone 后可直接双击打开。
-- `modules/era/`：可选 C++ 模块（`custom_modules` 外挂，不改 Godot 源码），通过 `bridge_abi.h` 链接 Rust 静态库并注册 `EraErbSession`。只做 Legacy ERB 兼容桥，主产品零依赖。
-- `bridge/era-bridge/`：Rust `staticlib`（C ABI），直链 Rusera 生产会话装配 `SessionBootSpec`（`rusera-vm-session`），暴露开档/tick/输入/快照字节/诊断 JSON 接口。本地需 `D:\DSH\rusera-work` 同级布局（或改 `Cargo.toml` path）。
+- `modules/era/`：可选 C++ 模块（`custom_modules` 外挂，不改 Godot 源码），通过 `bridge_abi.h` 链接 Rust 静态库并注册 `EraErbSession`（Legacy ERB 桥）与 `EraModSandbox`（L2 WASM Mod 沙箱，桥接 Rusera `rusera-mod-wasm` `ModRuntime`）。主产品在原版 Godot 上零依赖、干净回退。
+- `bridge/era-bridge/`：Rust `staticlib`（C ABI），直链 Rusera `SessionBootSpec`（`rusera-vm-session`）与 `ModRuntime`（`rusera-mod-wasm`），暴露开档/tick/输入/快照字节接口与 WASM 沙箱 load/hook/snapshot/restore C ABI。本地需 `D:\DSH\rusera-work` 同级布局（或改 `Cargo.toml` path）。
+- `registry/`：官方 Mod 索引。包源在 `registry/packages/<id>/<version>/`（`era.mod.json` + `package.json` 发布元数据 + 载荷），`registry/index.json` 只许用 `tools/registry_tool.gd -- --action=generate` 生成、`--action=verify` 校验（禁手改，内嵌逐文件 sha256）。客户端安装器为 `EraModRegistry`（原版 Godot 可测）。
 - `tools/`：GDScript / PowerShell 工具（本机 `python` 是商店占位符，仓内自研工具禁止建在 Python 上；Godot C++ 引擎编译用官方 SCons，解释器在隔离 venv `D:\DSH\oss\godot-build-venv`）。`tools/vscode-erakojo/` 为 `.erakojo` 的 VS Code TextMate 语法包（MIT 自研）。
 - `tests/`：精炼的高价值验证脚本（在精不在多），通过 `godot --headless` 直接跑。
 
@@ -42,3 +43,8 @@
 - Lambda 按值捕获局部变量：回调里给外部数组传结果必须原地改引用（`arr.clear(); arr.append_array(opts)`），写 `arr = opts` 只改闭包内副本。
 - 64 位整数：`RNG.state`/`seed` 是 64 位整数，过 JSON 会变 double 截断精度，存字典前 `str()` 转字符串，读回 `to_int()`。
 - `CodeEdit` 行号属性是 `gutters_draw_line_numbers`（不是 Godot 3 的 `line_numbers_drawn`）；`CodeHighlighter` 继承 `Resource`，禁止对其调用 `.free()`；关键字色表直接赋 `keyword_colors: Dictionary` 属性，注释用 `add_color_region("#", "", color, true)`（第 4 参是 `line_only`）。
+- Godot C++ `JSON::parse_string` 把所有数字解析为 `double`（`1` 变 `1.0`），若再 `JSON::stringify` 传给 Rust serde 的 `u32/u64` 会报 `invalid type: floating point`——`EraModSandbox` 内统一先过 `_intify_numbers` 再序列化。
+- Rusera 仓库 `rusera-mod-wasm/tests/fixtures/hello_guest.wasm` 是宿主模块名改回 `"rusera"` 之前预编译的陈旧产物（内部 import `"eratw"`），不能直接拿来当 L2 夹具。本仓夹具是从 `rusera-mod-sdk/guests/hello-guest` 用 `cargo build --release --target wasm32-unknown-unknown --target-dir <临时目录>` 重编的（`--target-dir` 放 `$env:TEMP`，绝不往 `rusera-work` 写构建产物）。
+- C++ `FileAccess::file_exists` 是非静态成员函数，静态判存在用 `FileAccess::exists(path)`；PowerShell 脚本循环变量禁止命名 `$pid`（与只读自动变量冲突）；GDScript `_init` 内抛脚本错误会中断脚本且不会 `quit()` 导致进程空转，测试脚本写链式取值前必须先判键存在。
+- `ModRuntime.load_mod_with_restore` 遇到同 id 已装载返回 `AlreadyLoaded`：恢复快照到已运行沙箱走 `EraModSandbox.restore_from_dir`（先留旧快照卸载、失败用旧快照回滚）。
+- L2 冒烟：`tests/l2_wasm_smoke.gd` 在自定义二进制跑预期 14 项 `failures=0` exit 0，在原版二进制跑预期 4 项回退 `failures=0` exit 0（与 Legacy 冒烟原版 exit 1 口径不同，注意区分）。

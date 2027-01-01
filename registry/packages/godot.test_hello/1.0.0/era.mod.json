@@ -1,0 +1,15 @@
+{
+	"id": "godot.test_hello",
+	"name": "L2 Hello Guest",
+	"version": "1.0.0",
+	"priority": 10,
+	"wasm": "mod.wasm",
+	"wasm_manifest": {
+		"id": "godot.test_hello",
+		"version": "1.0.0",
+		"abi_version": 1,
+		"state_schema": 1,
+		"capabilities": ["log", "console.write", "notify"],
+		"hooks": ["ping", "greet", "counter"]
+	}
+}

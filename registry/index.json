@@ -1,0 +1,21 @@
+{
+	"mods": [
+		{
+			"author": "Poboking and contributors",
+			"description": "官方 L2 WASM 示例 Mod：ping 钩子返回 pong，演示能力白名单与快照恢复。",
+			"era_max": "",
+			"era_min": "0.1.0",
+			"files": {
+				"era.mod.json": "ea9196da4b97e817d541112c3ec173e53910a0a307d1e76031caca9a97e6ed05",
+				"mod.wasm": "0ee7f9d54c3bec03d2f9d2e2ad0181e63a60394689bbd0b1c2e1fe01c4e2ecc4"
+			},
+			"id": "godot.test_hello",
+			"license": "MIT",
+			"name": "L2 Hello Guest",
+			"path": "registry/packages/godot.test_hello/1.0.0",
+			"url": "",
+			"version": "1.0.0"
+		}
+	],
+	"schema": 1
+}

@@ -1,0 +1,8 @@
+{
+	"license": "MIT",
+	"author": "Poboking and contributors",
+	"description": "官方 L2 WASM 示例 Mod：ping 钩子返回 pong，演示能力白名单与快照恢复。",
+	"url": "",
+	"era_min": "0.1.0",
+	"era_max": ""
+}

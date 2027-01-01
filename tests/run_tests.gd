@@ -27,6 +27,8 @@ func _initialize() -> void:
 	_report("legacy provider graceful fallback on vanilla Godot")
 	_test_kojo_dry_run()
 	_report("kojo dry run sandbox, label start & condition filter")
+	_test_mod_registry()
+	_report("mod registry validation, semver filter, hashed dir & safe zip install")
 
 	print("\n=== RESULT: %d passed, %d failed ===" % [passed, failed])
 	for f in _failures:
@@ -400,3 +402,54 @@ func _test_legacy_fallback() -> void:
 	view.bind_provider(prov)
 	check(view.submit_line("x") == ERR_UNCONFIGURED and prov.take_console_text() == "", "Legacy 控制台视图在未开档时安全返回 ERR_UNCONFIGURED")
 	view.free()
+
+
+func _test_mod_registry() -> void:
+	var reg := EraModRegistry.new()
+	var bad := reg.load_index_dict({"schema": 1, "mods": [{"id": "../evil", "version": "1.0", "files": {}}]})
+	check(not bool(bad["ok"]), "Registry 拒绝非法 id、非三段版本与空文件表索引")
+
+	var idx_res := reg.load_from_file("res://registry/index.json")
+	check(bool(idx_res["ok"]) and reg.entries.size() >= 1, "官方 registry/index.json 通过 schema/哈希字段校验")
+
+	var entry: Dictionary = reg.find_latest("godot.test_hello", "0.1.0")
+	check(not entry.is_empty() and EraModRegistry.is_compatible(entry, "0.1.0"), "Registry 按 era_min 区间找到兼容最新版本")
+	check(reg.find_latest("godot.test_hello", "0.0.1").is_empty(), "低于 era_min 的框架版本不匹配兼容条目")
+
+	var install_root := "user://registry_install_%d" % Time.get_ticks_usec()
+	var src_dir := "res://registry/packages/godot.test_hello/1.0.0"
+	var inst: Dictionary = reg.install_package_dir(src_dir, entry, install_root)
+	check(bool(inst["ok"]) and FileAccess.file_exists(str(inst["path"]).path_join("mod.wasm")), "install_package_dir 按哈希表安装 Mod 到目标目录")
+
+	# 篡改期望 sha256 应拒绝安装
+	var wrong_entry := entry.duplicate(true)
+	wrong_entry["files"]["mod.wasm"] = "0".repeat(64)
+	var inst_bad: Dictionary = reg.install_package_dir(src_dir, wrong_entry, install_root)
+	check(not bool(inst_bad["ok"]), "文件 sha256 不符时拒绝安装")
+
+	# 构造含子目录前缀的正常 zip 与路径穿越恶意 zip
+	var zip_ok_path := install_root.path_join("good.zip")
+	var zp := ZIPPacker.new()
+	zp.open(zip_ok_path)
+	zp.start_file("pkg/era.mod.json")
+	zp.write_file('{"id":"zip.good","version":"1.0.0"}'.to_utf8_buffer())
+	zp.close_file()
+	zp.close()
+	var zinst: Dictionary = reg.install_zip(zip_ok_path, install_root.path_join("zips"))
+	check(bool(zinst["ok"]) and FileAccess.file_exists(str(zinst["path"]).path_join("era.mod.json")), "install_zip 正确剥离单层子目录前缀安装 Mod")
+
+	var bad_zip_path := install_root.path_join("evil.zip")
+	var zp2 := ZIPPacker.new()
+	zp2.open(bad_zip_path)
+	zp2.start_file("era.mod.json")
+	zp2.write_file('{"id":"zip.evil","version":"1.0.0"}'.to_utf8_buffer())
+	zp2.close_file()
+	zp2.start_file("../escape.txt")
+	zp2.write_file("bad".to_utf8_buffer())
+	zp2.close_file()
+	zp2.close()
+	var zbad: Dictionary = reg.install_zip(bad_zip_path, install_root.path_join("zips"))
+	check(not bool(zbad["ok"]) and not FileAccess.file_exists(install_root.path_join("escape.txt")), "install_zip 拦截 zip-slip 路径穿越条目")
+
+	var zhash_bad: Dictionary = reg.install_zip(zip_ok_path, install_root.path_join("zips2"), "f".repeat(64))
+	check(not bool(zhash_bad["ok"]), "install_zip 整包 sha256 不匹配时拒绝解压")

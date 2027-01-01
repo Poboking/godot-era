@@ -17,6 +17,8 @@ use rusera_vm_session::{
 };
 use serde_json::json;
 
+mod wasm_abi;
+
 pub const STATE_TITLE: i32 = 0;
 pub const STATE_INITIALIZE: i32 = 1;
 pub const STATE_RUNNING: i32 = 2;
@@ -159,7 +161,7 @@ unsafe fn read_cstr(p: *const c_char) -> String {
     CStr::from_ptr(p).to_string_lossy().into_owned()
 }
 
-unsafe fn out_bytes(data: Vec<u8>, out_len: *mut usize) -> *mut u8 {
+pub(crate) unsafe fn out_bytes(data: Vec<u8>, out_len: *mut usize) -> *mut u8 {
     let mut b = data.into_boxed_slice();
     if !out_len.is_null() {
         *out_len = b.len();

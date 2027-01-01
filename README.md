@@ -11,10 +11,30 @@
 ```text
 addons/era/        纯 GDScript 核心框架（本仓规范源，含编辑器口上试跑 Dock、SKILL.md 与 era check CLI）
 templates/         独立可打开的 Godot 游戏模板工程
-modules/era/       可选 C++ 轻模块：ERB Legacy 兼容桥 EraErbSession（配合 Godot custom_modules）
-bridge/era-bridge/ Rust 静态库桥（C ABI，直链 Rusera 生产会话 SessionBootSpec）
-tools/             数据代码生成、模板同步、Legacy 编译脚本、VS Code .erakojo 语法包（自研工具用 GDScript/PowerShell）
+modules/era/       可选 C++ 轻模块：EraErbSession（Legacy ERB 桥）与 EraModSandbox（L2 WASM 沙箱）
+bridge/era-bridge/ Rust 静态库桥（C ABI，直链 Rusera SessionBootSpec 与 rusera-mod-wasm ModRuntime）
+registry/          官方 Mod 索引包源与工具生成的 index.json（含逐文件 sha256 与兼容版本区间）
+tools/             数据代码生成、模板同步、Registry 生成/校验、Legacy 编译脚本、VS Code 语法包
 ```
+
+## Mod 生态与 L2 WASM 沙箱（M4）
+
+- **三层 Mod 模型**：L1 JSON 数据合并与 L3 GDScript `mod_init(api)` 在官方原版 Godot 直接可用；L2 WASM 沙箱只在含 `EraModSandbox` 的自定义 Godot 上启用，原版自动跳过并记入 `load_notes`，其余层级不受影响。
+- **L2 沙箱安全边界**：直接桥接 Rusera `rusera-mod-wasm`（`wasmi` 解释器）——确定性执行配置、每次调用 fuel 配额、内存配额与 `enforced_limits(strict)`、能力白名单二次校验、命令缓冲整批事务（失败/trap 整批丢弃、致命 trap 毒化实例、未声明 hook 等非致命错误不毒化）。
+- **Mod 声明**：在 `era.mod.json` 写 `"wasm": "mod.wasm"` 与嵌套 `"wasm_manifest": { "id", "version", "abi_version": 1, "state_schema": 1, "capabilities": [...], "hooks": [...] }`（嵌套字段避免与 L1/L3 顶层 `version`/`entry` 冲突）。未写 `wasm_manifest` 时可由顶层字段合成（`wasm_hooks` / `wasm_capabilities`）。
+- **调用与存档**：`EraModManager.call_mod_hook(mod_id, hook, payload)` 返回 `{ok, output, error, fuel_used}`；`export_wasm_states()` 导出各 Mod 的私有状态快照（base64），`restore_wasm_state(mod_id, b64)` 原子恢复（失败用旧快照回滚原实例）。
+- **官方 Mod 索引**：包源放 `registry/packages/<id>/<version>/`（`era.mod.json` + `package.json` 发布元数据），用 `tools/registry_tool.gd` 生成/校验 `registry/index.json`。客户端 `EraModRegistry`（原版 Godot 可用）提供兼容版本筛选 `find_latest` / `list_available`、按逐文件 sha256 的 `install_package_dir`、以及带整包 sha256 校验和 zip-slip 防护的 `install_zip`。
+- **模板分发**：GitHub Release `v0.1.0` 直接提供 `godot-era-template-starter.zip`、`godot-era-template-classic-slg.zip`（解压后直接用官方 Godot 4.8 导入）与 L2 示例 Mod 包 `godot-era-wasm-hello-mod.zip`，附 `SHA256SUMS.txt`。
+
+```powershell
+# 生成 / 校验官方 Mod 索引（原版 Godot 即可）
+& $godot --headless --path . -s res://tools/registry_tool.gd -- --action=generate
+& $godot --headless --path . -s res://tools/registry_tool.gd -- --action=verify
+# L2 沙箱冒烟：自定义二进制验证 14 项沙箱断言；原版二进制验证 4 项干净回退断言
+& $custom --headless --path . -s res://tests/l2_wasm_smoke.gd
+& $godot --headless --path . -s res://tests/l2_wasm_smoke.gd
+```
+
 
 ## 创作工具与 Legacy ERB 桥
 

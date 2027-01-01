@@ -101,13 +101,18 @@ func _load_single(ctx, m: Dictionary) -> void:
 	# L1 数据覆盖
 	_merge_mod_data_dir(path.path_join("data"), id_s)
 
-	# L2 WASM（可选模块宿主，缺失时记录说明并继续运行其余功能）
+	# L2 WASM（可选 C++ 模块宿主；能力配额/燃料/事务由 Rusera ModRuntime 裁决）
 	var wasm_rel := str(m.get("wasm", ""))
-	if not wasm_rel.is_empty():
+	if not wasm_rel.is_empty() or m.get("wasm_manifest", null) is Dictionary:
 		if ClassDB.class_exists("EraModSandbox"):
 			var sandbox = ClassDB.instantiate("EraModSandbox")
-			entry_info["wasm_sandbox"] = sandbox
-			load_notes.append("[%s] L2 WASM 宿主已创建（接口待 M4 接入 tick/call）" % id_s)
+			var gen: int = sandbox.load_from_dir(path)
+			if gen > 0:
+				entry_info["wasm_sandbox"] = sandbox
+				load_notes.append("[%s] L2 WASM 已装载（代际 %d）" % [id_s, gen])
+			else:
+				load_notes.append("[%s] L2 WASM 装载失败（其余层级继续）：%s" % [id_s, str(sandbox.get_last_error())])
+				sandbox.close()
 		else:
 			load_notes.append("[%s] 声明了 wasm 沙箱但未启用 godot-era C++ 模块，已跳过沙箱" % id_s)
 
@@ -142,11 +147,53 @@ func unload_all(ctx) -> void:
 		var inst = info.get("instance", null)
 		if inst != null and inst.has_method("mod_unload"):
 			inst.mod_unload()
+		var sandbox = info.get("wasm_sandbox", null)
+		if sandbox != null and sandbox.has_method("close"):
+			sandbox.close()
 		if ctx != null:
 			ctx.hooks.unregister_source(str(id_s))
 			ctx.hooks.emit_event("mod_unloaded", {"mod_id": str(id_s)})
 	loaded_mods.clear()
 	_l1_tables.clear()
+
+
+## 调用已装载 Mod 的 L2 WASM 钩子。返回 {ok, output, error, fuel_used}。
+func call_mod_hook(mod_id: String, hook: String, payload: String = "") -> Dictionary:
+	if not loaded_mods.has(mod_id):
+		return {"ok": false, "output": "", "error": "Mod 未装载：" + mod_id, "fuel_used": 0}
+	var sandbox = loaded_mods[mod_id].get("wasm_sandbox", null)
+	if sandbox == null:
+		return {"ok": false, "output": "", "error": "该 Mod 无 L2 WASM 沙箱：" + mod_id, "fuel_used": 0}
+	var output: String = sandbox.call_hook_text(mod_id, hook, payload)
+	var ok := bool(sandbox.is_last_call_ok())
+	return {
+		"ok": ok,
+		"output": output if ok else "",
+		"error": "" if ok else str(sandbox.get_last_error()),
+		"fuel_used": int(sandbox.get_last_fuel_used()),
+	}
+
+
+## 导出所有已装载 L2 WASM Mod 的私有状态快照（base64），供写入存档分片。
+func export_wasm_states() -> Dictionary:
+	var out := {}
+	for id_s in loaded_mods.keys():
+		var sandbox = loaded_mods[id_s].get("wasm_sandbox", null)
+		if sandbox != null and bool(sandbox.is_loaded(str(id_s))):
+			out[str(id_s)] = Marshalls.raw_to_base64(sandbox.snapshot_payload(str(id_s)))
+	return out
+
+
+## 从 base64 快照恢复指定 Mod 的 WASM 私有状态（原子恢复，失败保留原实例）。
+func restore_wasm_state(mod_id: String, payload_b64: String) -> Dictionary:
+	if not loaded_mods.has(mod_id):
+		return {"ok": false, "error": "Mod 未装载：" + mod_id}
+	var info: Dictionary = loaded_mods[mod_id]
+	var sandbox = info.get("wasm_sandbox", null)
+	if sandbox == null:
+		return {"ok": false, "error": "该 Mod 无 L2 WASM 沙箱：" + mod_id}
+	var gen: int = sandbox.restore_from_dir(str(info["path"]), Marshalls.base64_to_raw(payload_b64))
+	return {"ok": gen > 0, "generation": gen, "error": "" if gen > 0 else str(sandbox.get_last_error())}
 
 
 func get_l1_table(table_name: String, default_value: Variant = null) -> Variant:
