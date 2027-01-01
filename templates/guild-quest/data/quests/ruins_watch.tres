@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GuildQuestDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/quest_def.gd" id="1_q"]
+
+[resource]
+script = ExtResource("1_q")
+id = "ruins_watch"
+title = "古代遗迹守夜"
+description = "遗迹入口的封印松动，需要精锐冒险者彻夜值守。"
+recommended_power = 32
+reward_gold = 420
+renown_gain = 6
+fatigue_cost = 20

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="EraCharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/era/core/era_character_def.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = &"lia"
+name = "莉娅"
+title = "见习剑士"
+extra = {"power": 12, "weapon": "短剑"}

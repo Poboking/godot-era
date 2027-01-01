@@ -1,0 +1,14 @@
+[remap]
+
+importer="godot_era.kojo"
+type="Resource"
+uid="uid://cevjno578jarx"
+path="res://.godot/imported/tavern.erakojo-a74eb1efce3d8fd866b81b7d2dc3802a.tres"
+
+[deps]
+
+source_file="res://data/kojo/tavern.erakojo"
+dest_files=["res://.godot/imported/tavern.erakojo-a74eb1efce3d8fd866b81b7d2dc3802a.tres"]
+
+[params]
+

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GuildQuestDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/quest_def.gd" id="1_q"]
+
+[resource]
+script = ExtResource("1_q")
+id = "herb_escort"
+title = "护送采药人入林"
+description = "护送镇上的药剂师进入雾语森林采集月光草。"
+recommended_power = 16
+reward_gold = 120
+renown_gain = 2
+fatigue_cost = 8

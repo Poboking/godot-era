@@ -58,8 +58,9 @@ $custom = "D:/DSH/oss/godot/bin/godot.windows.template_debug.x86_64.console.exe"
 
 - **`templates/starter`**：最小起步工程（`EraApp` 默认 UI、`.erakojo` 开场剧情与选项、存读档）。
 - **`templates/classic-slg`**：经典回合制社团经营 SLG（角色培养、好感事件、能力升级、商店分页、礼物背包、Mod 注入活动与价格钩子、跨口上/跨子界面游标级存读档）。
+- **`templates/guild-quest`**：非 18+ 奇幻冒险公会经营模板（奇幻委托板、疲劳与战力纯规则函数、`.tres` 委托与 `EraCharacterDef` 队员原型、内置 L1 示例 Mod 委托注入、`EraScreenPage` 账簿页契约、条件分支口上）。
 
-模板是完整独立工程，克隆后直接用 Godot 4.8 打开对应子目录即可运行（`addons/era` 已内置同步）。
+兼容度、`.erakojo` 指令全集与 Legacy ERB 桥边界见 [docs/compatibility.md](docs/compatibility.md)。模板 zip 可从 GitHub Releases 下载，解压后用官方 Godot 4.8 导入 `project.godot` 即可。
 
 ## 本地验证（PowerShell 7）
 
@@ -72,7 +73,7 @@ $godot = "path/to/Godot_v4.8-stable_win64_console.exe"
 & tools/sync_templates.ps1 -Check
 & tools/sync_templates.ps1 -PackZip
 # 模板口上资源冷导入与端到端冒烟（自动确认 .godot/imported 产物落盘后再跑冒烟）
-foreach ($tpl in @("starter", "classic-slg")) {
+foreach ($tpl in @("starter", "classic-slg", "guild-quest")) {
   & tools/import_and_smoke.ps1 -ProjectPath "templates/$tpl" -Godot $godot
 }
 # CSV -> 强类型 GDScript 生成与新鲜度检查

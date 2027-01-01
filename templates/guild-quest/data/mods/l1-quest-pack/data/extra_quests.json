@@ -1,0 +1,10 @@
+{
+	"ancient_tree": {
+		"title": "古树枯萎调查（Mod）",
+		"description": "由示例 L1 Mod 注入的额外委托：调查东境古树异常枯萎的原因。",
+		"recommended_power": 24,
+		"reward_gold": 260,
+		"renown_gain": 4,
+		"fatigue_cost": 10
+	}
+}

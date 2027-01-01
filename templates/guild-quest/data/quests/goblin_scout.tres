@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GuildQuestDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/quest_def.gd" id="1_q"]
+
+[resource]
+script = ExtResource("1_q")
+id = "goblin_scout"
+title = "驱逐哥布林斥候"
+description = "西郊商道发现哥布林斥候活动，清理它们的营地。"
+recommended_power = 20
+reward_gold = 180
+renown_gain = 3
+fatigue_cost = 12

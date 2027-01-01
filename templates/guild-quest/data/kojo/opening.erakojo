@@ -1,0 +1,26 @@
+# Guild Quest 模板开场口上
+@meta title = 公会开张
+
+@label start
+@bg guild_hall_morning
+（清晨的钟声敲过三下，冒险者公会的大厅第一次点亮了委托灯。）
+会长(精神矍铄)：从今天起，这座公会就交给你打理了！
+会长：先看你的队伍——莉娅、凯因和米娅都是可靠的好手。
+@set guild_intro_done = true
+@choice "先接一批委托，把名气打出去！" -> bold_start
+@choice "稳扎稳打，先领一笔周转经费" -> steady_start
+
+@label bold_start
+会长(大笑)：有魄力！这里是给你的第一笔启动资金，但可别逞强。
+@add gold, 50
+@add renown, 2
+@jump intro_done
+
+@label steady_start
+会长(点头)：谨慎也是美德。商会刚预支了一笔周转金。
+@add gold, 120
+@jump intro_done
+
+@label intro_done
+会长：委托板上有不同难度的委托，战力越高成功率越高。累了就让大家休整！
+@end

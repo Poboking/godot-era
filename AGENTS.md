@@ -25,7 +25,7 @@
 
 - 禁止嵌套 shell（不写 `powershell -File`/`cmd /c`），当前 shell 直接执行 `& tools/sync_templates.ps1`（可选 `-Check` / `-PackZip`）；禁止 `Remove-Item`（用 `[System.IO.File]::Delete`）。
 - 核心测试：`& <godot_console.exe> --headless --path . -s res://tests/run_tests.gd`（退出码 0 且 `failed` 为 0，同时检查 stderr 无 `SCRIPT ERROR`）。
-- 模板/解压包冷启动验证：用 `& tools/import_and_smoke.ps1 -ProjectPath <工程或解压目录> -Godot <godot_console.exe>`（自动循环编辑器扫描并核对 `.import` 指向的 `.godot/imported` 产物全部落盘后再跑冒烟）。冷启动 `--quit-after 180/240` 会因只跑约 2 秒导致 `.erakojo` 尚未导入完成（暖缓存 `--quit-after 900` 约 16s 才稳），禁止再用短帧数作为冷导入判据。
+- 模板/解压包冷启动验证：用 `& tools/import_and_smoke.ps1 -ProjectPath <工程或解压目录> -Godot <godot_console.exe>`（内部走官方 `--headless --import` + `.import` 目标落盘核验，再跑冒烟）。冷启动 `--quit-after 180/240` 可能因初始终端扫描未完成而漏导 `.erakojo`，`--editor --quit-after 900` 在非 `cmdline_tool` 模式下可能长时间不退，禁止再用固定帧数当冷导入判据。
 - 口上 CLI 校验：`& <godot_console.exe> --headless --path <工程> -s res://addons/era/tools/era_check.gd -- --dir res://data/kojo --json`（exit 0 通过 / 1 语法错误 / 2 路径无效）。编辑器侧口上 Dock 与 `EraKojoDryRun` 代码规范见 `addons/era/SKILL.md`。
 - 改根 `addons/era` 后必须运行 `sync_templates.ps1` 同步到两套模板的副本，并确认 `-Check` 通过。
 - 新增 `class_name` 后先跑一次 `--editor --headless --path . --quit-after 120` 刷新全局类缓存（`.godot/global_script_class_cache.cfg`），否则命令行 `-s` 脚本可能找不到新标识符。
@@ -36,7 +36,7 @@
 
 ## Godot 4.8 已实证的坑（勿重蹈）
 
-- 编辑器导入插件基类是 `EditorImportPlugin`，由 `EditorPlugin.add_import_plugin()` 注册；`project.godot` 段名必须是 `[editor_plugins]`。`--import` 不加载 `EditorPlugin`，须用 `--editor --headless --quit-after 240` 跑完整导入扫描。
+- `--import`（`godot --headless --path <工程> --import`）在 4.8 stable（源码 `main/main.cpp` 中 `arg == "--import"` 设置 `editor = true; cmdline_tool = true; wait_for_import = true; quit_after = 1`，`Main::iteration` 里 `doing_first_scan()` 期间不退出）会加载 `EditorPlugin` 的 `EditorImportPlugin` 并完成 `.erakojo` 导入，冷启动实测约 11 秒确定性退出 0。早期「`--import` 不加载 `EditorPlugin`」的旧结论在 4.8 stable 已不成立，CI/冒烟冷导入一律用 `--import` 而非 `--editor --quit-after N`。
 - `@tool`：`EditorImportPlugin` 及它直接 `new()` 的资源/编译器类（`EraKojoImporter`/`EraKojoResource`/`EraKojoCompiler`）必须标 `@tool`。口上脚本后缀 `.erakojo` 避开 GitGud 生态的 `.kojo`。
 - BBCode 转义：`String` 没有 `escape_bbcode()`，字面量左方括号替换为 `[lb]`（统一走 `EraConsoleView.esc_bbcode`）。`EraApp` 是 `Node`，Theme 挂在 `root_ui` 上。
 - 类型推断：对未定型 `ctx`（`EraPhase.ctx` 故意不写死类型）的方法返回值、Variant 下标用 `:=` 会报 `Cannot infer the type`，改用 `var x: int = ...` / `var ch: EraCharacter = ...`。

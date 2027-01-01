@@ -1,0 +1,22 @@
+# 酒馆传闻口上：按声望值分支，演示 @if 指令与角色字段写回
+@meta title = 酒馆传闻
+
+@label start
+@bg tavern_evening
+吟游诗人(拨动琴弦)：哟，最近委托板上很热闹啊。想听点远方的消息吗？
+@if renown >= 20 -> famed | quiet
+
+@label famed
+吟游诗人(惊讶)：听说你最近声望渐涨！北方商队都在打听你的名字。
+@set heard_fame_rumor = true
+@add gold, 20
+@jump end_tavern
+
+@label quiet
+吟游诗人：东边森林的月光草今年长势很好，药剂师愿意出不错的价钱请人护送。
+@set heard_herb_rumor = true
+@jump end_tavern
+
+@label end_tavern
+吟游诗人(微笑)：干了这杯麦酒，明天委托板见！
+@end
