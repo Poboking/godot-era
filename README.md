@@ -71,10 +71,9 @@ $godot = "path/to/Godot_v4.8-stable_win64_console.exe"
 & tools/sync_templates.ps1
 & tools/sync_templates.ps1 -Check
 & tools/sync_templates.ps1 -PackZip
-# 模板口上资源导入与端到端冒烟
+# 模板口上资源冷导入与端到端冒烟（自动确认 .godot/imported 产物落盘后再跑冒烟）
 foreach ($tpl in @("starter", "classic-slg")) {
-  & $godot --editor --headless --path "templates/$tpl" --quit-after 240
-  & $godot --headless --path "templates/$tpl" -s res://scripts/dev/smoke_test.gd
+  & tools/import_and_smoke.ps1 -ProjectPath "templates/$tpl" -Godot $godot
 }
 # CSV -> 强类型 GDScript 生成与新鲜度检查
 & $godot --headless --path . -s res://tools/gen_era_data.gd -- --src templates/classic-slg/data/csv --out templates/classic-slg/scripts/generated/club_gen_data.gd

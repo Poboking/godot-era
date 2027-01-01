@@ -25,7 +25,7 @@
 
 - 禁止嵌套 shell（不写 `powershell -File`/`cmd /c`），当前 shell 直接执行 `& tools/sync_templates.ps1`（可选 `-Check` / `-PackZip`）；禁止 `Remove-Item`（用 `[System.IO.File]::Delete`）。
 - 核心测试：`& <godot_console.exe> --headless --path . -s res://tests/run_tests.gd`（退出码 0 且 `failed` 为 0，同时检查 stderr 无 `SCRIPT ERROR`）。
-- 模板验证：先 `& <godot_console.exe> --editor --headless --path <模板> --quit-after 240`（触发 `EditorPlugin` 与 `.erakojo` 导入），再 `& <godot_console.exe> --headless --path <模板> -s res://scripts/dev/smoke_test.gd`。
+- 模板/解压包冷启动验证：用 `& tools/import_and_smoke.ps1 -ProjectPath <工程或解压目录> -Godot <godot_console.exe>`（自动循环编辑器扫描并核对 `.import` 指向的 `.godot/imported` 产物全部落盘后再跑冒烟）。冷启动 `--quit-after 180/240` 会因只跑约 2 秒导致 `.erakojo` 尚未导入完成（暖缓存 `--quit-after 900` 约 16s 才稳），禁止再用短帧数作为冷导入判据。
 - 口上 CLI 校验：`& <godot_console.exe> --headless --path <工程> -s res://addons/era/tools/era_check.gd -- --dir res://data/kojo --json`（exit 0 通过 / 1 语法错误 / 2 路径无效）。编辑器侧口上 Dock 与 `EraKojoDryRun` 代码规范见 `addons/era/SKILL.md`。
 - 改根 `addons/era` 后必须运行 `sync_templates.ps1` 同步到两套模板的副本，并确认 `-Check` 通过。
 - 新增 `class_name` 后先跑一次 `--editor --headless --path . --quit-after 120` 刷新全局类缓存（`.godot/global_script_class_cache.cfg`），否则命令行 `-s` 脚本可能找不到新标识符。
