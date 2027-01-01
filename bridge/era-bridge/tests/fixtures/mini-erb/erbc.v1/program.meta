@@ -1,0 +1,28 @@
+format-version 3
+engine "erbcc 0.1.0-SNAPSHOT"
+program-sha256 "ab302c21c98a19388315bf461ed11c13a794d7eb82cbd79224aef805390b20e6"
+labels 3
+labelset "EVENTFIRST#2" 0
+labelset "MAIN" 0
+labelset "SYSTEM_TITLE" 0
+files 3
+file "EVENTFIRST#2" "MINI.ERB"
+file "MAIN" "MINI.ERB"
+file "SYSTEM_TITLE" "MINI.ERB"
+data-sections 0
+functions 3
+function 0 1 "SYSTEM_TITLE" "SYSTEM_TITLE" 0 0 0 0 0 "MINI.ERB:1"
+function 1 2 "EVENTFIRST" "EVENTFIRST" 1 0 0 0 0 "MINI.ERB:7"
+function 2 3 "MAIN" "MAIN" 0 0 0 0 0 "MINI.ERB:11"
+global-dims 0
+private-dims 0
+dim-config 0
+macros 0
+constants 0
+str-constants 0
+load-warnings 0
+end
+signatures 3
+signature EVENTFIRST#2 SIG1|ret:U
+signature MAIN SIG1|ret:U
+signature SYSTEM_TITLE SIG1|ret:U

@@ -1,0 +1,5 @@
+# Godot Windows 默认以 /MT（use_static_cpp=yes）编译，Rust staticlib 默认动态 CRT (/MD) 会产生
+# LNK4098(MSVCRT 冲突) 与 __imp_strspn 等 UCRT 导入符号未解析。统一静态 CRT 后随 exe 分发免装 VC++ 运行库，
+# cc crate 也会据此以 /MT 编译 bundled sqlite3.c。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

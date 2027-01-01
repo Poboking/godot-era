@@ -1,0 +1,18 @@
+[package]
+name = "era-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Thin Legacy ERB bridge linking Rusera session directly for godot-era (staticlib)"
+
+[lib]
+name = "era_bridge"
+crate-type = ["staticlib", "rlib"]
+
+# Expected sibling layout: <parent>/godot-era/bridge/era-bridge and <parent>/rusera-work.
+# Override Rusera checkout location by placing a symlink at ../../../rusera-work or patching paths locally.
+[dependencies]
+rusera-vm-session = { path = "../../../rusera-work/crates/rusera-vm-session" }
+rusera-vm-exec = { path = "../../../rusera-work/crates/rusera-vm-exec" }
+rusera-vm-runtime = { path = "../../../rusera-work/crates/rusera-vm-runtime" }
+serde_json = "1.0"

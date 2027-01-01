@@ -6,11 +6,14 @@ export_credentials.cfg
 # 构建与产物
 /build/
 /dist/
-/target/
+target/
 /target-*/
+*.obj
 *.tmp
 
 # 系统与编辑器
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db
 .vscode/

@@ -1,0 +1,23 @@
+{
+  "name": "erakojo-language",
+  "displayName": "EraKojo for Godot Era",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "contributes": {
+    "languages": [
+      {
+        "id": "erakojo",
+        "extensions": [".erakojo"],
+        "aliases": ["EraKojo"]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "erakojo",
+        "scopeName": "source.erakojo",
+        "path": "./syntaxes/erakojo.tmLanguage.json"
+      }
+    ]
+  }
+}

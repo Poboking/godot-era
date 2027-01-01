@@ -25,6 +25,8 @@ func _initialize() -> void:
 	_report("mod L3 hook lifecycle, orphan slices & profiles")
 	_test_legacy_fallback()
 	_report("legacy provider graceful fallback on vanilla Godot")
+	_test_kojo_dry_run()
+	_report("kojo dry run sandbox, label start & condition filter")
 
 	print("\n=== RESULT: %d passed, %d failed ===" % [passed, failed])
 	for f in _failures:
@@ -352,6 +354,40 @@ func _test_mods() -> void:
 	check(mm.load_profile("夜战整合包") and mm.is_enabled("pack_one") and str(mm.get_mod_config("pack_one").get("difficulty")) == "nightmare", "加载 Mod Profile 恢复启用集与配置")
 
 
+func _test_kojo_dry_run() -> void:
+	var text := "# 注释\n@label start\n旁白：初始金钱 {{ money }}\n@set money = money + 10\n@choice \"花钱\" -> buy if money >= 60\n@choice \"离开\" -> leave\n@label buy\n旁白：买完\n@label leave\n@call missing_fn\n旁白：离开了，钱={{ money }}\n"
+	var dry := EraKojoDryRun.new()
+	check(dry.load_text(text, "t"), "DryRun 编译带标签/条件选项脚本")
+	check(",".join(dry.labels) == "start,buy,leave", "DryRun 按源码顺序列出 labels")
+	dry.start("", {"money": 20})
+	var first_say := ""
+	for e in dry.transcript:
+		if e.get("kind") == "say":
+			first_say = str(e["text"])
+			break
+	check(first_say == "初始金钱 20" and dry.can_advance(), "DryRun 初始沙箱变量参与插值并停在 say")
+	dry.advance()
+	var opts := dry.get_pending_options()
+	check(opts.size() == 1 and str(opts[0]["text"]) == "离开", "DryRun 条件选项按沙箱变量过滤（money=30 隐藏 >=60）")
+	dry.choose(0)
+	var has_warn := false
+	var last_say := ""
+	for e in dry.transcript:
+		if e.get("kind") == "warn":
+			has_warn = true
+		if e.get("kind") == "say":
+			last_say = str(e["text"])
+	check(has_warn and last_say == "离开了，钱=30", "DryRun 未注册 @call 记提示不中断，沙箱 @set 生效")
+	dry.start("leave", {"money": 5})
+	last_say = ""
+	for e in dry.transcript:
+		if e.get("kind") == "say":
+			last_say = str(e["text"])
+	check(last_say == "离开了，钱=5", "DryRun 指定标签启动直达入口")
+	var hl := EraKojoCodeHighlighter.new()
+	check(hl.keyword_colors.size() >= 10, "EraKojoCodeHighlighter 关键字色表就绪")
+
+
 func _test_legacy_fallback() -> void:
 	var prov := EraRuseraProvider.new()
 	var errors_captured: Array = []
@@ -360,3 +396,7 @@ func _test_legacy_fallback() -> void:
 	var err := prov.open_project("C:/nonexistent_erb_project")
 	check(err == ERR_UNAVAILABLE and errors_captured.size() == 1, "Legacy 桥在缺少模块时优雅返回 ERR_UNAVAILABLE 并发信号而非崩溃")
 	check(not str(prov.get_diagnostics().get("provider", "")).is_empty(), "诊断接口可正常输出")
+	var view := EraLegacyConsoleView.new()
+	view.bind_provider(prov)
+	check(view.submit_line("x") == ERR_UNCONFIGURED and prov.take_console_text() == "", "Legacy 控制台视图在未开档时安全返回 ERR_UNCONFIGURED")
+	view.free()

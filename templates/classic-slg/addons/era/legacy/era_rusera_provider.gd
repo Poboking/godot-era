@@ -79,6 +79,20 @@ func get_replay_log() -> Array:
 	return _replay_log.duplicate(true)
 
 
+## 增量取走 Rusera 会话自上次读取后新产生的控制台文本；无模块或未挂载时返回空串。
+func take_console_text() -> String:
+	if _session != null and _session.has_method("take_console_text"):
+		return str(_session.call("take_console_text"))
+	return ""
+
+
+## 增量取走会话事件摘要（每行一条 Debug 摘要），供调试面板展示。
+func take_events_text() -> String:
+	if _session != null and _session.has_method("take_events"):
+		return str(_session.call("take_events"))
+	return ""
+
+
 func get_diagnostics() -> Dictionary:
 	var base := super.get_diagnostics()
 	base["running"] = _running

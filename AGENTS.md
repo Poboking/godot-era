@@ -6,8 +6,9 @@
 
 - `addons/era/`：纯 GDScript 框架源（唯一权威）。可在官方原版 Godot 4.8 运行，禁止依赖 `modules/era` 才能启动原生游戏。
 - `templates/<name>/`：完整独立 Godot 工程，内置同步好的 `addons/era` 副本，clone 后可直接双击打开。
-- `modules/era/`：可选 C++ 模块（`custom_modules` 外挂），只做 Legacy ERB 兼容桥与 WASM 沙箱宿主。
-- `tools/`：GDScript / PowerShell 工具（本机 `python` 是商店占位符，禁止把工具链建在 Python 上）。
+- `modules/era/`：可选 C++ 模块（`custom_modules` 外挂，不改 Godot 源码），通过 `bridge_abi.h` 链接 Rust 静态库并注册 `EraErbSession`。只做 Legacy ERB 兼容桥，主产品零依赖。
+- `bridge/era-bridge/`：Rust `staticlib`（C ABI），直链 Rusera 生产会话装配 `SessionBootSpec`（`rusera-vm-session`），暴露开档/tick/输入/快照字节/诊断 JSON 接口。本地需 `D:\DSH\rusera-work` 同级布局（或改 `Cargo.toml` path）。
+- `tools/`：GDScript / PowerShell 工具（本机 `python` 是商店占位符，仓内自研工具禁止建在 Python 上；Godot C++ 引擎编译用官方 SCons，解释器在隔离 venv `D:\DSH\oss\godot-build-venv`）。`tools/vscode-erakojo/` 为 `.erakojo` 的 VS Code TextMate 语法包（MIT 自研）。
 - `tests/`：精炼的高价值验证脚本（在精不在多），通过 `godot --headless` 直接跑。
 
 ## 架构铁律
@@ -24,7 +25,13 @@
 - 禁止嵌套 shell（不写 `powershell -File`/`cmd /c`），当前 shell 直接执行 `& tools/sync_templates.ps1`（可选 `-Check` / `-PackZip`）；禁止 `Remove-Item`（用 `[System.IO.File]::Delete`）。
 - 核心测试：`& <godot_console.exe> --headless --path . -s res://tests/run_tests.gd`（退出码 0 且 `failed` 为 0，同时检查 stderr 无 `SCRIPT ERROR`）。
 - 模板验证：先 `& <godot_console.exe> --editor --headless --path <模板> --quit-after 240`（触发 `EditorPlugin` 与 `.erakojo` 导入），再 `& <godot_console.exe> --headless --path <模板> -s res://scripts/dev/smoke_test.gd`。
+- 口上 CLI 校验：`& <godot_console.exe> --headless --path <工程> -s res://addons/era/tools/era_check.gd -- --dir res://data/kojo --json`（exit 0 通过 / 1 语法错误 / 2 路径无效）。编辑器侧口上 Dock 与 `EraKojoDryRun` 代码规范见 `addons/era/SKILL.md`。
 - 改根 `addons/era` 后必须运行 `sync_templates.ps1` 同步到两套模板的副本，并确认 `-Check` 通过。
+- 新增 `class_name` 后先跑一次 `--editor --headless --path . --quit-after 120` 刷新全局类缓存（`.godot/global_script_class_cache.cfg`），否则命令行 `-s` 脚本可能找不到新标识符。
+- Legacy 桥构建：`& tools/build_legacy_bridge.ps1`（产出 `bridge/era-bridge/target/release/era_bridge.lib`；`-Test` 跑 Rust 测试），再 `& tools/build_legacy_godot.ps1`（`custom_modules` 编 Godot 4.8 `template_debug` + `disable_path_overrides=no`，日志在 `$env:TEMP/godot-era-m2-build/`，分离进程后台编译）。`bridge/` 下已放 `.gdignore`，Godot 编辑器不会导入其中的 Rust 源码/夹具/target。
+- Legacy ERB 的磁盘约束：Rusera 用 `std::fs` 直接读 `.erbc`/`CSV` 真实磁盘文件，因此 ① 自定义调试二进制必须带 `disable_path_overrides=no` 才能 `--path <工程目录>` 直接加载未打包工程；② 将来导出含 Legacy 的游戏时，`.erbc`/`CSV` 必须放在安装包外的真实磁盘目录（或启动时先解到 `user://` 再传目录给 `open_project`），不能只封进 `.pck`。
+- Legacy 端到端冒烟（自定义二进制）：`& <custom_console.exe> --headless --path <仓库根> -s res://tests/legacy_bridge_smoke.gd`（预期 `failures=0`，exit 0）。原版二进制跑同一脚本预期干净退出码 1（无 `EraErbSession` 回退）。
+- CRT 对齐：`bridge/era-bridge/.cargo/config.toml` 已固定 `+crt-static`，与 Godot Windows `/MT`（`use_static_cpp=yes`）一致；去掉它会导致 `LNK4098(MSVCRT)` 与 `__imp_strspn`/`__imp__localtime64_s` 链接失败。
 
 ## Godot 4.8 已实证的坑（勿重蹈）
 
@@ -34,3 +41,4 @@
 - 类型推断：对未定型 `ctx`（`EraPhase.ctx` 故意不写死类型）的方法返回值、Variant 下标用 `:=` 会报 `Cannot infer the type`，改用 `var x: int = ...` / `var ch: EraCharacter = ...`。
 - Lambda 按值捕获局部变量：回调里给外部数组传结果必须原地改引用（`arr.clear(); arr.append_array(opts)`），写 `arr = opts` 只改闭包内副本。
 - 64 位整数：`RNG.state`/`seed` 是 64 位整数，过 JSON 会变 double 截断精度，存字典前 `str()` 转字符串，读回 `to_int()`。
+- `CodeEdit` 行号属性是 `gutters_draw_line_numbers`（不是 Godot 3 的 `line_numbers_drawn`）；`CodeHighlighter` 继承 `Resource`，禁止对其调用 `.free()`；关键字色表直接赋 `keyword_colors: Dictionary` 属性，注释用 `add_color_region("#", "", color, true)`（第 4 参是 `line_only`）。

@@ -1,0 +1,39 @@
+#!/usr/bin/env python
+from misc.utility.scons_hints import *
+
+import os
+
+Import("env")
+Import("env_modules")
+
+env_era = env_modules.Clone()
+
+module_obj = []
+env_era.add_source_files(module_obj, "*.cpp")
+env.modules_sources += module_obj
+
+module_dir = Dir(".").abspath
+default_lib_dir = os.path.normpath(os.path.join(module_dir, "..", "..", "bridge", "era-bridge", "target", "release"))
+lib_dir = os.environ.get("ERA_BRIDGE_LIB_DIR", default_lib_dir)
+
+lib_name = "era_bridge.lib" if env["platform"] == "windows" else "libera_bridge.a"
+lib_path = os.path.normpath(os.path.join(lib_dir, lib_name))
+print("[modules/era] linking Rust staticlib: " + lib_path)
+
+if not os.path.isfile(lib_path):
+    print("[modules/era] ERROR: staticlib not found. Run `& tools/build_legacy_bridge.ps1` first or set ERA_BRIDGE_LIB_DIR.")
+    Exit(1)
+
+# Insert staticlib right before first string system lib so it resolves after module object references.
+lib_node = env.File(lib_path)
+inserted = False
+for idx, linklib in enumerate(env["LIBS"]):
+    if isinstance(linklib, (str, bytes)):
+        env["LIBS"].insert(idx, lib_node)
+        inserted = True
+        break
+if not inserted:
+    env.Append(LIBS=[lib_node])
+
+# Rust staticlib 的 .drectve 段已嵌入所需 Windows 系统库 /DEFAULTLIB 指令，无需再往 env["LIBS"] 塞裸库名
+#（Godot 会把 LIBSUFFIX 改为 .windows.<target>.x86_64.lib，裸名会被拼成不存在的文件名）。

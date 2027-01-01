@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "EraKojo",
+  "scopeName": "source.erakojo",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#directive" },
+    { "include": "#interpolation" },
+    { "include": "#choice" },
+    { "include": "#speaker" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "^\\s*#.*$",
+      "name": "comment.line.number-sign.erakojo"
+    },
+    "directive": {
+      "patterns": [
+        {
+          "match": "^\\s*@(label|meta)\\b(.*)$",
+          "captures": {
+            "1": { "name": "keyword.control.label.erakojo" },
+            "2": { "name": "entity.name.function.label.erakojo" }
+          }
+        },
+        {
+          "match": "^\\s*@choice\\b",
+          "name": "keyword.control.choice.erakojo"
+        },
+        {
+          "match": "^\\s*@(jump|if|call|set|add|let)\\b",
+          "name": "keyword.control.directive.erakojo"
+        },
+        {
+          "match": "^\\s*@(bg|bgm|se|stage|end)\\b",
+          "name": "support.function.stage.erakojo"
+        },
+        {
+          "match": "\\b(if|->)\\b",
+          "name": "keyword.operator.control.erakojo"
+        }
+      ]
+    },
+    "interpolation": {
+      "begin": "\\{\\{",
+      "end": "\\}\\}",
+      "name": "meta.interpolation.erakojo",
+      "patterns": [
+        { "match": "[A-Za-z_\\u3040-\\u30ff\\u4e00-\\u9fff][A-Za-z0-9_\\u3040-\\u30ff\\u4e00-\\u9fff]*", "name": "variable.other.erakojo" },
+        { "match": "[0-9]+", "name": "constant.numeric.erakojo" }
+      ]
+    },
+    "choice": {
+      "match": "\"[^\"]*\"",
+      "name": "string.quoted.double.erakojo"
+    },
+    "speaker": {
+      "match": "^\\s*([^#@\\s：:][^：:]{0,24}?)(?:[（(][^）)]*[）)])?\\s*[：:]",
+      "captures": {
+        "1": { "name": "entity.name.function.speaker.erakojo" }
+      }
+    }
+  }
+}
