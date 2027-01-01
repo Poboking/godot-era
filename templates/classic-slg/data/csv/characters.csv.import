@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://by8yre3ts5ydv"
+
+[deps]
+
+files=["res://data/csv/characters.name.translation", "res://data/csv/characters.title.translation", "res://data/csv/characters.desc.translation", "res://data/csv/characters.level.translation", "res://data/csv/characters.juel.translation", "res://data/csv/characters.energy.translation", "res://data/csv/characters.max.translation", "res://data/csv/characters.affection.translation", "res://data/csv/characters.mood.translation", "res://data/csv/characters.abl.translation", "res://data/csv/characters.abl.translation", "res://data/csv/characters.abl.translation"]
+
+source_file="res://data/csv/characters.csv"
+dest_files=["res://data/csv/characters.name.translation", "res://data/csv/characters.title.translation", "res://data/csv/characters.desc.translation", "res://data/csv/characters.level.translation", "res://data/csv/characters.juel.translation", "res://data/csv/characters.energy.translation", "res://data/csv/characters.max.translation", "res://data/csv/characters.affection.translation", "res://data/csv/characters.mood.translation", "res://data/csv/characters.abl.translation", "res://data/csv/characters.abl.translation", "res://data/csv/characters.abl.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

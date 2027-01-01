@@ -1,0 +1,24 @@
+# Starter 模板开场口上（.erakojo 纯文本剧本）
+@meta title = 初次见面
+
+@label start
+@bg clubroom_day
+（午后的阳光洒进刚打扫好的活动室。）
+看板娘(微笑)：欢迎来到 Era 游戏的世界！
+看板娘：这里的一切都是由纯 GDScript 驱动，不需要写 ERB。
+@set greeting_done = true
+@choice "听起来很不错！" -> praise
+@choice "先看看还能做什么" -> features
+
+@label praise
+看板娘(开心)：对吧！接着往下玩，试着存个档再读档看看。
+@add bond, 5
+@jump features
+
+@label features
+看板娘：你可以按空格或点击「继续」推进文本，也能用数字键 1、2 选择选项。
+@branch greeting_done == true -> ended | ended
+
+@label ended
+看板娘(微笑)：随时回来找我聊天吧！
+@end

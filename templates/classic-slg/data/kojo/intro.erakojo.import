@@ -1,0 +1,14 @@
+[remap]
+
+importer="godot_era.kojo"
+type="Resource"
+uid="uid://bub0j3w33gaq2"
+path="res://.godot/imported/intro.erakojo-da53e543a3ee5f22939b93795ca9d067.tres"
+
+[deps]
+
+source_file="res://data/kojo/intro.erakojo"
+dest_files=["res://.godot/imported/intro.erakojo-da53e543a3ee5f22939b93795ca9d067.tres"]
+
+[params]
+

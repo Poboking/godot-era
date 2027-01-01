@@ -1,0 +1,25 @@
+# 空的日常互动口上
+@meta title = 与空闲聊
+
+@label start
+@if affection >= 40 -> close_talk | normal_talk
+
+@label normal_talk
+空：明天早上要不要一起跑步？出出汗整个人都精神了！
+@choice "约好了，一起跑！" -> run_yes
+@choice "今天先休息" -> bye
+
+@label run_yes
+空(开心)：那就一言为定！我教你调整呼吸的节奏。
+@call gain_affection, target, 5
+@call grant_juel, target, 4
+@jump bye
+
+@label close_talk
+空(兴奋)：看到你来了心情就特别好！下午的社团活动也拜托你啦！
+@call gain_affection, target, 8
+@jump bye
+
+@label bye
+空：好嘞，回头见！
+@end

@@ -1,0 +1,7 @@
+{
+	"id": "summer_festival_pack",
+	"name": "夏日祭扩展包",
+	"version": "1.0.0",
+	"priority": 10,
+	"entry": "mod_main.gd"
+}

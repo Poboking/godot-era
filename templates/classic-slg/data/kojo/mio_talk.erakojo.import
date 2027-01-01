@@ -1,0 +1,14 @@
+[remap]
+
+importer="godot_era.kojo"
+type="Resource"
+uid="uid://jg1wlatm373e"
+path="res://.godot/imported/mio_talk.erakojo-6cdb9bc1f9312d6817641e2720c881ed.tres"
+
+[deps]
+
+source_file="res://data/kojo/mio_talk.erakojo"
+dest_files=["res://.godot/imported/mio_talk.erakojo-6cdb9bc1f9312d6817641e2720c881ed.tres"]
+
+[params]
+

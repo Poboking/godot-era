@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cr11qb3qhd8ud"
+
+[deps]
+
+files=["res://data/csv/actions.name.translation", "res://data/csv/actions.energy.translation", "res://data/csv/actions.affection.translation", "res://data/csv/actions.exp.translation", "res://data/csv/actions.juel.translation", "res://data/csv/actions.desc.translation"]
+
+source_file="res://data/csv/actions.csv"
+dest_files=["res://data/csv/actions.name.translation", "res://data/csv/actions.energy.translation", "res://data/csv/actions.affection.translation", "res://data/csv/actions.exp.translation", "res://data/csv/actions.juel.translation", "res://data/csv/actions.desc.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

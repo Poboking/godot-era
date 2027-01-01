@@ -1,0 +1,14 @@
+[remap]
+
+importer="godot_era.kojo"
+type="Resource"
+uid="uid://6iys5eotv3"
+path="res://.godot/imported/sora_talk.erakojo-98ab77a4e41bc3a6f74e032e08a8383f.tres"
+
+[deps]
+
+source_file="res://data/kojo/sora_talk.erakojo"
+dest_files=["res://.godot/imported/sora_talk.erakojo-98ab77a4e41bc3a6f74e032e08a8383f.tres"]
+
+[params]
+

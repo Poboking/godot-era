@@ -1,0 +1,24 @@
+# 社团经营物语 开场剧情
+@meta title = 新学期第一天
+
+@label start
+（新学期第一天，你推开社团活动室的木门。）
+澪：你终于来了，社团招新海报还贴在外面呢。
+空：我已经把室内的桌椅都摆好了！接下来就是我们三个人把社团撑起来了。
+@set club_started = true
+@choice "请大家多关照！" -> humble
+@choice "今年目标是做出成绩" -> ambitious
+
+@label humble
+澪(微笑)：很有我们的风格呢。
+@add money, 100
+@jump end
+
+@label ambitious
+空(兴奋)：好啊，那就干劲十足地干吧！
+@add money, 150
+@jump end
+
+@label end
+@call unlock_intro_done
+@end

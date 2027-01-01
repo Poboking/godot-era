@@ -1,0 +1,34 @@
+# 澪的日常互动口上（支持好感条件分支与插值表达式）
+@meta title = 与澪闲聊
+
+@label start
+澪：今天来看书了吗？最近我在看一本推理小说，谜底藏得特别妙。
+澪：对了，你现在社团经费还有 {{ money }}，别太省着花哦。
+@choice "聊聊推理小说" -> mystery
+@choice "请她喝热红茶（钱够时）" -> tea if money >= 80
+@choice "先回去吧" -> bye
+
+@label mystery
+澪(开心)：你也感兴趣吗？这本里的叙述性诡计真的让人眼前一亮！
+@call gain_affection, target, 6
+@add target.param.energy, -4
+@if affection >= 30 -> deep_talk | back_hub
+
+@label deep_talk
+澪(认真)：能和你聊书聊这么久，很开心……下次也一起吧？
+@call grant_juel, target, 5
+@jump back_hub
+
+@label tea
+@set money = money - 80
+澪(微笑)：还特意给我泡了热茶？谢谢，刚好有点犯困。
+@call gain_affection, target, 10
+@call recover_energy, target, 20
+@jump back_hub
+
+@label back_hub
+@jump bye
+
+@label bye
+澪：慢走，记得按时休息。
+@end

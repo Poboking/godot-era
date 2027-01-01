@@ -1,0 +1,10 @@
+# 澪好感达到 30 触发的一次性特别事件（经典 flag 触发模式）
+@meta title = 闭馆后的约定
+
+@label start
+澪：活动室快闭馆了，你还不急着回去吗？
+澪(认真)：跟你一起把社团一点点撑起来的这段时间，我觉得特别踏实。
+澪(微笑)：以后不管是学习还是社团的事，都可以放心交给我一半。
+@call gain_affection, target, 8
+@call grant_juel, target, 12
+@end
