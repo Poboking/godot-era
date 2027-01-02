@@ -122,6 +122,21 @@ func get_frame() -> Dictionary:
 	return {}
 
 
+func get_gfx_bytes() -> PackedByteArray:
+	if _session != null and _session.has_method("get_gfx_bytes"):
+		var b = _session.call("get_gfx_bytes")
+		if b is PackedByteArray:
+			return b
+	return PackedByteArray()
+
+
+func submit_cbg_click(value: int, x: int, y: int, client_h: int) -> Error:
+	if _session == null or not _session.has_method("submit_cbg_click"):
+		return ERR_UNAVAILABLE
+	_log_replay("cbg_click", "%d@%d,%d" % [value, x, y])
+	return int(_session.call("submit_cbg_click", value, x, y, client_h))
+
+
 func get_slot_dir() -> String:
 	var root_name := "legacy"
 	var diag := get_diagnostics()

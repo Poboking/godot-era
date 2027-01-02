@@ -16,6 +16,7 @@ rusera-vm-session = { path = "../../../rusera-work/crates/rusera-vm-session" }
 rusera-vm-exec = { path = "../../../rusera-work/crates/rusera-vm-exec" }
 rusera-vm-runtime = { path = "../../../rusera-work/crates/rusera-vm-runtime" }
 rusera-vm-host = { path = "../../../rusera-work/crates/rusera-vm-host" }
+rusera-vm-text = { path = "../../../rusera-work/crates/rusera-vm-text" }
 rusera-mod-wasm = { path = "../../../rusera-work/crates/rusera-mod-wasm" }
 rusera-mod-sdk = { path = "../../../rusera-work/crates/rusera-mod-sdk" }
 serde_json = "1.0"

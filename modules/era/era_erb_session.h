@@ -35,6 +35,8 @@ public:
 	Error submit_any_key();
 	Error call_function(const String &p_name);
 	Dictionary get_frame();
+	PackedByteArray get_gfx_bytes();
+	Error submit_cbg_click(int64_t p_value, int32_t p_x, int32_t p_y, int32_t p_client_h);
 
 	PackedByteArray encode_snapshot();
 	Error decode_snapshot(const PackedByteArray &p_data);

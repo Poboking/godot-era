@@ -18,6 +18,8 @@ uint8_t *era_bridge_take_events(void *h, size_t *out_len);
 uint8_t *era_bridge_encode_snapshot(void *h, size_t *out_len);
 int era_bridge_decode_snapshot(void *h, const uint8_t *data, size_t len);
 uint8_t *era_bridge_frame_json(void *h, size_t *out_len);
+uint8_t *era_bridge_gfx_bytes(const void *h, size_t *out_len);
+int era_bridge_submit_cbg_click(void *h, int64_t value, int32_t x, int32_t y, int32_t client_h);
 int era_bridge_submit_button_int(void *h, int64_t value);
 int era_bridge_submit_button_str(void *h, const char *text);
 int era_bridge_submit_any_key(void *h);

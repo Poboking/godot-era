@@ -105,6 +105,7 @@ dependencies = [
  "rusera-vm-host",
  "rusera-vm-runtime",
  "rusera-vm-session",
+ "rusera-vm-text",
  "serde_json",
 ]
 

@@ -18,6 +18,7 @@ use rusera_vm_session::{
 use serde_json::json;
 
 mod legacy_frame;
+mod legacy_rich;
 mod wasm_abi;
 
 pub const STATE_TITLE: i32 = 0;
@@ -42,8 +43,10 @@ trait SessionOps {
     fn export_snapshot(&self) -> Result<Vec<u8>, String>;
     fn import_snapshot(&mut self, bytes: &[u8]) -> Result<(), String>;
     fn take_event_summaries(&mut self) -> Vec<String>;
-    fn frame_json(&self) -> serde_json::Value;
+    fn frame_json(&self, game_root: &str) -> serde_json::Value;
+    fn gfx_bytes(&self) -> Vec<u8>;
     fn submit_button(&mut self, kind: &str, int_val: i64, str_val: &str);
+    fn submit_cbg_click(&mut self, value: i64, x: i32, y: i32, client_h: i32);
     fn submit_any_key(&mut self);
     fn call_func(&mut self, name: &str, now_ms: u64) -> Result<(), String>;
 }
@@ -91,12 +94,25 @@ impl<S: FlatStmtSource> SessionOps for Session<S> {
             .collect()
     }
 
-    fn frame_json(&self) -> serde_json::Value {
-        legacy_frame::build_frame(self)
+    fn frame_json(&self, game_root: &str) -> serde_json::Value {
+        legacy_frame::build_frame(self, game_root)
+    }
+
+    fn gfx_bytes(&self) -> Vec<u8> {
+        legacy_rich::build_gfx_bytes(self)
     }
 
     fn submit_button(&mut self, kind: &str, int_val: i64, str_val: &str) {
         legacy_frame::submit_button_value(self, kind, int_val, str_val);
+    }
+
+    fn submit_cbg_click(&mut self, value: i64, x: i32, y: i32, client_h: i32) {
+        if self.state() == SessionState::WaitInput {
+            if let Ok(true) = self.submit_cbg_button(value, x, y, client_h.max(1) as u32, 0x10_0000) {
+                return;
+            }
+        }
+        legacy_frame::submit_button_value(self, "int", value, &value.to_string());
     }
 
     fn submit_any_key(&mut self) {
@@ -516,8 +532,9 @@ pub unsafe extern "C" fn era_bridge_frame_json(h: *mut BridgeHandle, out_len: *m
         return out_bytes(b"{\"lines\":[],\"buttons\":[]}".to_vec(), out_len);
     }
     let handle = &mut *h;
+    let game_root = handle.game_root.clone();
     let v = match handle.session.as_deref() {
-        Some(s) => match catch_unwind(AssertUnwindSafe(|| s.frame_json())) {
+        Some(s) => match catch_unwind(AssertUnwindSafe(|| s.frame_json(&game_root))) {
             Ok(v) => v,
             Err(_) => {
                 handle.last_error = "era-bridge frame_json panicked".to_string();
@@ -527,6 +544,37 @@ pub unsafe extern "C" fn era_bridge_frame_json(h: *mut BridgeHandle, out_len: *m
         None => json!({"lines": [], "buttons": [], "error": handle.last_error}),
     };
     out_bytes(serde_json::to_vec(&v).unwrap_or_default(), out_len)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn era_bridge_gfx_bytes(h: *const BridgeHandle, out_len: *mut usize) -> *mut u8 {
+    if h.is_null() {
+        return out_bytes(Vec::new(), out_len);
+    }
+    let handle = &*h;
+    let bytes = match handle.session.as_deref() {
+        Some(s) => catch_unwind(AssertUnwindSafe(|| s.gfx_bytes())).unwrap_or_default(),
+        None => Vec::new(),
+    };
+    out_bytes(bytes, out_len)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn era_bridge_submit_cbg_click(h: *mut BridgeHandle, value: i64, x: i32, y: i32, client_h: i32) -> i32 {
+    if h.is_null() {
+        return -1;
+    }
+    let handle = &mut *h;
+    let Some(s) = handle.session.as_deref_mut() else {
+        return -1;
+    };
+    match catch_unwind(AssertUnwindSafe(|| s.submit_cbg_click(value, x, y, client_h))) {
+        Ok(()) => 0,
+        Err(_) => {
+            handle.last_error = "era-bridge submit_cbg_click panicked".to_string();
+            -1
+        }
+    }
 }
 
 #[no_mangle]
@@ -655,7 +703,7 @@ pub unsafe extern "C" fn era_bridge_diagnostics_json(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rusera_vm_exec::{ProgramBuilder, Site, NO_EXPR, OP_PRINT, OP_RETURN, OP_WAIT_INPUT};
+    use rusera_vm_exec::{ProgramBuilder, Site, NO_EXPR, OP_PRINT, OP_RETURN, OP_WAIT_INPUT, OP_W19_LONG};
     use std::ffi::CString;
 
     unsafe fn take_bytes(p: *mut u8, len: usize) -> Vec<u8> {
@@ -692,6 +740,55 @@ mod tests {
             int_defaults: Vec::new(),
             str_defaults: Vec::new(),
         }
+    }
+
+    #[test]
+    fn rich_stage_exports_islands_shapes_images_and_bg() {
+        let mut b = ProgramBuilder::new();
+        let island = b.str_const("<button value='9'>岛按钮</button><br>常驻面板");
+        let bg = b.str_const("bg_pic");
+        let bg_depth = b.int_const(5);
+        let bg_opacity = b.int_const(200);
+        let img_name = b.str_const("pic_sprite");
+        let rw = b.int_const(500);
+        let rh = b.int_const(100);
+        let sw = b.int_const(40);
+        b.add_stmt(OP_W19_LONG, Site::W19Long { kind: 43, a: island, b: NO_EXPR, c: NO_EXPR });
+        b.add_stmt(OP_W19_LONG, Site::W19Long { kind: 49, a: bg, b: bg_depth, c: bg_opacity });
+        b.add_stmt(OP_W19_LONG, Site::W19Long { kind: 52, a: img_name, b: NO_EXPR, c: NO_EXPR });
+        b.add_stmt(OP_W19_LONG, Site::W19Long { kind: 16, a: rw, b: rh, c: NO_EXPR });
+        b.add_stmt(OP_W19_LONG, Site::W19Long { kind: 17, a: sw, b: NO_EXPR, c: NO_EXPR });
+        b.add_stmt(OP_WAIT_INPUT, Site::WaitInput);
+        b.add_stmt(OP_RETURN, Site::Return { expr: NO_EXPR });
+        let end = b.stmt_count();
+        b.add_func(func_meta("SYSTEM_TITLE", 0, end));
+        let img: FlatImage = b.finish().expect("valid rich image");
+
+        let mut h = from_assembled_image(img, "SYSTEM_TITLE");
+        let s = h.session.as_deref_mut().expect("session assembled");
+        for _ in 0..16 {
+            if s.state_code() == 3 {
+                break;
+            }
+            s.tick(0).expect("tick to wait_input");
+        }
+        assert_eq!(s.state_code(), 3);
+        let f = s.frame_json("");
+        assert!(f.get("islands").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false), "islands non-empty: {f}");
+        let extras = f.get("stage_extras").expect("stage_extras");
+        let bgs = extras.get("bg_images").and_then(|v| v.as_array()).expect("bg_images");
+        assert_eq!(bgs.len(), 1);
+        assert_eq!(bgs[0].get("src").and_then(|v| v.as_str()), Some("bg_pic"));
+        assert_eq!(bgs[0].get("depth").and_then(|v| v.as_i64()), Some(5));
+        assert_eq!(bgs[0].get("opacity").and_then(|v| v.as_i64()), Some(200));
+        let pimgs = extras.get("print_imgs").and_then(|v| v.as_array()).expect("print_imgs");
+        assert_eq!(pimgs.len(), 1);
+        assert_eq!(pimgs[0].get("src").and_then(|v| v.as_str()), Some("pic_sprite"));
+        let nshapes = extras.get("native_shapes").and_then(|v| v.as_array()).expect("native_shapes");
+        assert_eq!(nshapes.len(), 2);
+        assert_eq!(nshapes[0].get("kind").and_then(|v| v.as_str()), Some("rect"));
+        assert_eq!(nshapes[0].get("w").and_then(|v| v.as_i64()), Some(90));
+        assert_eq!(nshapes[1].get("kind").and_then(|v| v.as_str()), Some("space"));
     }
 
     #[test]

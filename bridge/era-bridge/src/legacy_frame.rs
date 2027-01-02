@@ -34,7 +34,7 @@ fn u16_idx_to_byte(s: &str, target_u16: i32) -> Option<usize> {
     }
 }
 
-fn color_hex(rgb: i32) -> String {
+pub(crate) fn color_hex(rgb: i32) -> String {
     format!("#{:06x}", (rgb as u32) & 0x00ff_ffff)
 }
 
@@ -155,31 +155,36 @@ fn html_line_spans(
     proj: &HtmlLineProjection,
     base_color: i32,
     buttons: &mut Vec<Value>,
-) -> Vec<Value> {
+) -> (Vec<Value>, Vec<i64>) {
+    let mut local_map: Vec<i64> = Vec::with_capacity(proj.buttons.len());
     if proj.visible.is_empty() && !proj.images.is_empty() {
         let label = format!("[图片: {}]", proj.images[0].src);
-        return vec![json!({"t": label, "c": "#8c8c8c", "st": 2, "btn": -1})];
+        for opt in &proj.buttons {
+            local_map.push(push_button_entry(buttons, &opt.value, &opt.label) as i64);
+        }
+        return (vec![json!({"t": label, "c": "#8c8c8c", "st": 2, "btn": -1})], local_map);
     }
     let mut ranges: Vec<ButtonRange> = Vec::new();
     let mut cursor = 0usize;
     for opt in &proj.buttons {
+        let global_idx = push_button_entry(buttons, &opt.value, &opt.label) as i64;
+        local_map.push(global_idx);
         if opt.label.is_empty() {
             continue;
         }
         let span = find_label_loose(&proj.visible[cursor.min(proj.visible.len())..], &opt.label)
             .map(|(a, b)| (cursor.min(proj.visible.len()) + a, cursor.min(proj.visible.len()) + b))
             .or_else(|| find_label_loose(&proj.visible, &opt.label));
-        let global_idx = push_button_entry(buttons, &opt.value, &opt.label);
         if let Some((bs, be)) = span {
             cursor = be;
             let overlaps = ranges.iter().any(|r| bs < r.be && be > r.bs);
             if !overlaps {
                 let col = opt.color_rgb.map(color_hex).unwrap_or_default();
-                ranges.push(ButtonRange { bs, be, global_idx, color: col });
+                ranges.push(ButtonRange { bs, be, global_idx: global_idx as usize, color: col });
             }
         }
     }
-    build_spans(&proj.visible, &[], &ranges, base_color)
+    (build_spans(&proj.visible, &[], &ranges, base_color), local_map)
 }
 
 fn build_spans(
@@ -254,7 +259,14 @@ fn build_spans(
     out
 }
 
-pub fn build_frame<S: FlatStmtSource>(s: &Session<S>) -> Value {
+pub fn build_frame<S: FlatStmtSource>(s: &Session<S>, game_root: &str) -> Value {
+    let assets = crate::legacy_rich::SpriteResolver::for_game_root(game_root);
+    let theme = crate::legacy_rich::theme_json(&s.config_map());
+    let font_size = theme.get("font_size").and_then(|v| v.as_f64()).unwrap_or(18.0);
+    let (gfx_meta, cbg_sig) = crate::legacy_rich::gfx_meta_and_sig(s);
+    let stage_extras = crate::legacy_rich::stage_extras_json(s, &assets, font_size);
+    let gfx_sig = crate::legacy_rich::combined_gfx_sig(&cbg_sig, &stage_extras);
+
     let console = s.host().console();
     let sink = console.line_sink();
     let mut rows: Vec<&ConsoleDisplayLine> = sink.lines_slice().iter().collect();
@@ -267,27 +279,56 @@ pub fn build_frame<S: FlatStmtSource>(s: &Session<S>) -> Value {
     let mut buttons: Vec<Value> = Vec::new();
     let mut lines: Vec<Value> = Vec::new();
     let mut clear = ClearButtonScan::default();
+    let mut rich_clear = ClearButtonScan::default();
     let mut sources: Vec<(String, i32)> = Vec::new();
     let mut next_group: i32 = 0;
 
     for row in &rows[start..] {
         let raw_text = row.text_of();
         let is_html = raw_text.contains('<') || !row.images.is_empty() || !row.html_options.is_empty();
-        let (spans, align) = if is_html {
+        let (spans, align, nodes) = if is_html {
             let proj = project_html_line(&raw_text, &mut clear, &mut sources, &mut next_group);
             let base_color = row.segments.iter().map(|sg| sg.fore_color).find(|c| *c != 0).unwrap_or(0);
             let align = if proj.align != LineAlign::Left { align_code(proj.align) } else { align_code(row.alignment) };
-            (html_line_spans(&raw_text, &proj, base_color, &mut buttons), align)
+            let (sp, local_map) = html_line_spans(&raw_text, &proj, base_color, &mut buttons);
+            let nodes = crate::legacy_rich::html_nodes(&raw_text, &mut rich_clear, &assets, font_size, &local_map);
+            (sp, align, nodes)
         } else {
-            (plain_line_spans(row, &mut buttons), align_code(row.alignment))
+            let sp = plain_line_spans(row, &mut buttons);
+            let nodes: Vec<Value> = sp.iter().map(|v| json!({
+                "k": "text",
+                "t": v.get("t").cloned().unwrap_or(Value::String(String::new())),
+                "c": v.get("c").cloned().unwrap_or(Value::String(String::new())),
+                "st": v.get("st").cloned().unwrap_or(json!(0)),
+                "btn": v.get("btn").cloned().unwrap_or(json!(-1)),
+            })).collect();
+            (sp, align_code(row.alignment), nodes)
         };
         let bg = row.back_color.filter(|c| *c > 0).map(color_hex).unwrap_or_default();
+        let nodes = crate::legacy_rich::row_image_fallback_nodes(&nodes, &row.images, &assets, font_size);
         lines.push(json!({
             "align": align,
             "bg": bg,
             "images": images_json(&row.images),
             "spans": spans,
+            "nodes": nodes,
         }));
+    }
+
+    let mut island_lines: Vec<Value> = Vec::new();
+    let mut isl_clear = ClearButtonScan::default();
+    let mut isl_rich_clear = ClearButtonScan::default();
+    for island in console.html_islands() {
+        let raw = island.to_string();
+        for part in split_island_raw(&raw) {
+            let proj = project_html_line(&part, &mut isl_clear, &mut sources, &mut next_group);
+            let base_color = theme.get("fore").and_then(|v| v.as_str()).unwrap_or("#c0c0c0")
+                .trim_start_matches('#').pipe_i32();
+            let align = align_code(proj.align);
+            let (spans, local_map) = html_line_spans(&part, &proj, base_color, &mut buttons);
+            let nodes = crate::legacy_rich::html_nodes(&part, &mut isl_rich_clear, &assets, font_size, &local_map);
+            island_lines.push(json!({"align": align, "bg": "", "spans": spans, "nodes": nodes}));
+        }
     }
 
     let opening_menu = matches!(s.waiting(), Some(WaitKind::OpeningMenu));
@@ -331,7 +372,45 @@ pub fn build_frame<S: FlatStmtSource>(s: &Session<S>) -> Value {
         "input_macro_enabled": s.input_macro_enabled(),
         "buttons": buttons,
         "lines": lines,
+        "islands": island_lines,
+        "theme": theme,
+        "gfx": gfx_meta,
+        "gfx_sig": gfx_sig,
+        "stage_extras": stage_extras,
     })
+}
+
+fn split_island_raw(raw: &str) -> Vec<String> {
+    let lower = raw.to_ascii_lowercase();
+    if !lower.contains("<br") {
+        return vec![raw.to_string()];
+    }
+    let mut out = Vec::new();
+    let mut rest = raw;
+    loop {
+        let lo = rest.to_ascii_lowercase();
+        if let Some(p) = lo.find("<br") {
+            out.push(rest[..p].to_string());
+            let end = rest[p..].find('>').map(|e| p + e + 1).unwrap_or(rest.len());
+            rest = &rest[end..];
+        } else {
+            if !rest.is_empty() || out.is_empty() {
+                out.push(rest.to_string());
+            }
+            break;
+        }
+    }
+    out
+}
+
+trait HexParsePipe {
+    fn pipe_i32(&self) -> i32;
+}
+
+impl HexParsePipe for str {
+    fn pipe_i32(&self) -> i32 {
+        i32::from_str_radix(self, 16).unwrap_or(0xc0c0c0)
+    }
 }
 
 pub fn submit_button_value<S: FlatStmtSource>(s: &mut Session<S>, kind: &str, int_val: i64, str_val: &str) {

@@ -23,6 +23,8 @@ void EraErbSession::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("submit_any_key"), &EraErbSession::submit_any_key);
 	ClassDB::bind_method(D_METHOD("call_function", "name"), &EraErbSession::call_function);
 	ClassDB::bind_method(D_METHOD("get_frame"), &EraErbSession::get_frame);
+	ClassDB::bind_method(D_METHOD("get_gfx_bytes"), &EraErbSession::get_gfx_bytes);
+	ClassDB::bind_method(D_METHOD("submit_cbg_click", "value", "x", "y", "client_h"), &EraErbSession::submit_cbg_click);
 	ClassDB::bind_method(D_METHOD("encode_snapshot"), &EraErbSession::encode_snapshot);
 	ClassDB::bind_method(D_METHOD("decode_snapshot", "data"), &EraErbSession::decode_snapshot);
 	ClassDB::bind_method(D_METHOD("take_console_text"), &EraErbSession::take_console_text);
@@ -189,6 +191,30 @@ Dictionary EraErbSession::get_frame() {
 		return j;
 	}
 	return Dictionary();
+}
+
+PackedByteArray EraErbSession::get_gfx_bytes() {
+	PackedByteArray out;
+	if (handle == nullptr) {
+		return out;
+	}
+	size_t len = 0;
+	uint8_t *ptr = era_bridge_gfx_bytes(handle, &len);
+	if (ptr != nullptr && len > 0) {
+		out.resize((int64_t)len);
+		memcpy(out.ptrw(), ptr, len);
+	}
+	if (ptr != nullptr) {
+		era_bridge_free_buffer(ptr, len);
+	}
+	return out;
+}
+
+Error EraErbSession::submit_cbg_click(int64_t p_value, int32_t p_x, int32_t p_y, int32_t p_client_h) {
+	if (handle == nullptr) {
+		return ERR_UNAVAILABLE;
+	}
+	return era_bridge_submit_cbg_click(handle, p_value, p_x, p_y, p_client_h) == 0 ? OK : FAILED;
 }
 
 PackedByteArray EraErbSession::encode_snapshot() {
