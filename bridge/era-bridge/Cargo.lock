@@ -102,6 +102,7 @@ dependencies = [
  "rusera-mod-sdk",
  "rusera-mod-wasm",
  "rusera-vm-exec",
+ "rusera-vm-host",
  "rusera-vm-runtime",
  "rusera-vm-session",
  "serde_json",

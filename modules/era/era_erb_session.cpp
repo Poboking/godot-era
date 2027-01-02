@@ -12,12 +12,17 @@
 #include <cstring>
 
 void EraErbSession::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("open_project", "project_dir", "profile"), &EraErbSession::open_project, DEFVAL(""));
+	ClassDB::bind_method(D_METHOD("open_project", "project_dir", "profile", "erbc_dir", "write_root"), &EraErbSession::open_project, DEFVAL(""), DEFVAL(""), DEFVAL(""));
 	ClassDB::bind_method(D_METHOD("close"), &EraErbSession::close);
 	ClassDB::bind_method(D_METHOD("is_open"), &EraErbSession::is_open);
 	ClassDB::bind_method(D_METHOD("is_running"), &EraErbSession::is_running);
 	ClassDB::bind_method(D_METHOD("tick", "delta_sec"), &EraErbSession::tick, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("submit_input", "input_value"), &EraErbSession::submit_input);
+	ClassDB::bind_method(D_METHOD("submit_button_int", "value"), &EraErbSession::submit_button_int);
+	ClassDB::bind_method(D_METHOD("submit_button_str", "value"), &EraErbSession::submit_button_str);
+	ClassDB::bind_method(D_METHOD("submit_any_key"), &EraErbSession::submit_any_key);
+	ClassDB::bind_method(D_METHOD("call_function", "name"), &EraErbSession::call_function);
+	ClassDB::bind_method(D_METHOD("get_frame"), &EraErbSession::get_frame);
 	ClassDB::bind_method(D_METHOD("encode_snapshot"), &EraErbSession::encode_snapshot);
 	ClassDB::bind_method(D_METHOD("decode_snapshot", "data"), &EraErbSession::decode_snapshot);
 	ClassDB::bind_method(D_METHOD("take_console_text"), &EraErbSession::take_console_text);
@@ -32,7 +37,7 @@ EraErbSession::~EraErbSession() {
 	close();
 }
 
-Error EraErbSession::open_project(const String &p_project_dir, const String &p_profile) {
+Error EraErbSession::open_project(const String &p_project_dir, const String &p_profile, const String &p_erbc_dir, const String &p_write_root) {
 	close();
 	profile_name = p_profile;
 
@@ -53,17 +58,30 @@ Error EraErbSession::open_project(const String &p_project_dir, const String &p_p
 		base += "_" + p_profile.validate_filename();
 	}
 
-	String wr_rel = "user://legacy_erb/" + base;
-	DirAccess::make_dir_recursive_absolute(wr_rel);
-	String wr = ps != nullptr ? ps->globalize_path(wr_rel) : wr_rel;
+	String wr;
+	if (!p_write_root.is_empty()) {
+		wr = ps != nullptr ? ps->globalize_path(p_write_root) : p_write_root;
+		DirAccess::make_dir_recursive_absolute(wr);
+	} else {
+		String wr_rel = "user://legacy_erb/" + base;
+		DirAccess::make_dir_recursive_absolute(wr_rel);
+		wr = ps != nullptr ? ps->globalize_path(wr_rel) : wr_rel;
+	}
 	wr = wr.replace("\\", "/");
+
+	String ed;
+	if (!p_erbc_dir.is_empty()) {
+		ed = ps != nullptr ? ps->globalize_path(p_erbc_dir) : p_erbc_dir;
+		ed = ed.replace("\\", "/");
+	}
 
 	String entry = "";
 	CharString gr_u = gr.utf8();
 	CharString wr_u = wr.utf8();
 	CharString en_u = entry.utf8();
+	CharString ed_u = ed.utf8();
 
-	handle = era_bridge_open(gr_u.get_data(), "", wr_u.get_data(), en_u.get_data());
+	handle = era_bridge_open(gr_u.get_data(), ed_u.get_data(), wr_u.get_data(), en_u.get_data());
 	if (handle == nullptr || !era_bridge_is_open(handle)) {
 		last_error_text = read_error();
 		if (handle != nullptr) {
@@ -126,6 +144,51 @@ Error EraErbSession::submit_input(const Variant &p_input_value) {
 		default:
 			return ERR_INVALID_PARAMETER;
 	}
+}
+
+Error EraErbSession::submit_button_int(int64_t p_value) {
+	if (handle == nullptr) {
+		return ERR_UNAVAILABLE;
+	}
+	return era_bridge_submit_button_int(handle, p_value) == 0 ? OK : FAILED;
+}
+
+Error EraErbSession::submit_button_str(const String &p_value) {
+	if (handle == nullptr) {
+		return ERR_UNAVAILABLE;
+	}
+	CharString cs = p_value.utf8();
+	return era_bridge_submit_button_str(handle, cs.get_data()) == 0 ? OK : FAILED;
+}
+
+Error EraErbSession::submit_any_key() {
+	if (handle == nullptr) {
+		return ERR_UNAVAILABLE;
+	}
+	return era_bridge_submit_any_key(handle) == 0 ? OK : FAILED;
+}
+
+Error EraErbSession::call_function(const String &p_name) {
+	if (handle == nullptr) {
+		return ERR_UNAVAILABLE;
+	}
+	CharString cs = p_name.utf8();
+	return era_bridge_call_function(handle, cs.get_data()) == 0 ? OK : FAILED;
+}
+
+Dictionary EraErbSession::get_frame() {
+	if (handle == nullptr) {
+		return Dictionary();
+	}
+	size_t len = 0;
+	uint8_t *ptr = era_bridge_frame_json(handle, &len);
+	Variant parsed = take_string_buffer(ptr, (uint64_t)len);
+	String json_text = parsed.get_type() == Variant::STRING ? String(parsed) : String();
+	Variant j = JSON::parse_string(json_text);
+	if (j.get_type() == Variant::DICTIONARY) {
+		return j;
+	}
+	return Dictionary();
 }
 
 PackedByteArray EraErbSession::encode_snapshot() {

@@ -23,13 +23,18 @@ public:
 	EraErbSession() = default;
 	~EraErbSession();
 
-	Error open_project(const String &p_project_dir, const String &p_profile = "");
+	Error open_project(const String &p_project_dir, const String &p_profile = "", const String &p_erbc_dir = "", const String &p_write_root = "");
 	void close();
 	bool is_open() const;
 	bool is_running() const;
 
 	int tick(double p_delta_sec = 0.0);
 	Error submit_input(const Variant &p_input_value);
+	Error submit_button_int(int64_t p_value);
+	Error submit_button_str(const String &p_value);
+	Error submit_any_key();
+	Error call_function(const String &p_name);
+	Dictionary get_frame();
 
 	PackedByteArray encode_snapshot();
 	Error decode_snapshot(const PackedByteArray &p_data);

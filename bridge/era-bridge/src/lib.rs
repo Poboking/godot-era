@@ -17,6 +17,7 @@ use rusera_vm_session::{
 };
 use serde_json::json;
 
+mod legacy_frame;
 mod wasm_abi;
 
 pub const STATE_TITLE: i32 = 0;
@@ -41,6 +42,10 @@ trait SessionOps {
     fn export_snapshot(&self) -> Result<Vec<u8>, String>;
     fn import_snapshot(&mut self, bytes: &[u8]) -> Result<(), String>;
     fn take_event_summaries(&mut self) -> Vec<String>;
+    fn frame_json(&self) -> serde_json::Value;
+    fn submit_button(&mut self, kind: &str, int_val: i64, str_val: &str);
+    fn submit_any_key(&mut self);
+    fn call_func(&mut self, name: &str, now_ms: u64) -> Result<(), String>;
 }
 
 impl<S: FlatStmtSource> SessionOps for Session<S> {
@@ -84,6 +89,24 @@ impl<S: FlatStmtSource> SessionOps for Session<S> {
             .into_iter()
             .map(|e| format!("{e:?}"))
             .collect()
+    }
+
+    fn frame_json(&self) -> serde_json::Value {
+        legacy_frame::build_frame(self)
+    }
+
+    fn submit_button(&mut self, kind: &str, int_val: i64, str_val: &str) {
+        legacy_frame::submit_button_value(self, kind, int_val, str_val);
+    }
+
+    fn submit_any_key(&mut self) {
+        self.submit_input(InputEvent::Line(String::new()));
+    }
+
+    fn call_func(&mut self, name: &str, now_ms: u64) -> Result<(), String> {
+        self.call_function(name, now_ms)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -215,15 +238,26 @@ fn open_session_inner(
         erbc_dir.to_string_lossy().into_owned(),
         entry.clone(),
     );
+    let write_root_opt = if write_root_str.trim().is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(write_root_str))
+    };
+    if let Some(wr) = &write_root_opt {
+        if wr.as_path() != game_root.as_path() {
+            match seed_plugins_into_write_root(&game_root, wr) {
+                Ok(0) => {}
+                Ok(n) => h.warnings.push(format!("已从只读游戏根复制 {n} 个 plugins 种子文件到隔离写根")),
+                Err(e) => h.warnings.push(format!("plugins 种子复制告警: {e}")),
+            }
+        }
+    }
     let spec = SessionBootSpec {
         erbc_dir: erbc_dir.clone(),
         game_root: game_root.clone(),
-        write_root: if write_root_str.trim().is_empty() {
-            None
-        } else {
-            Some(PathBuf::from(write_root_str))
-        },
+        write_root: write_root_opt,
         entry: entry.clone(),
+        max_lines: 2000,
         rand_seed: Some(20270101),
         ..SessionBootSpec::default()
     };
@@ -237,6 +271,38 @@ fn open_session_inner(
         }
     }
     h
+}
+
+/// 隔离写根下把游戏根 `plugins/` 中的普通文件以「复制、绝不覆盖已存在文件」补齐到写根。
+/// 不用软链接/联接，杜绝脚本经 EXISTFILE/SAVE 写穿回原游戏目录；也不跟随符号链接出界。
+fn seed_plugins_into_write_root(game_root: &Path, write_root: &Path) -> Result<usize, String> {
+    let src_root = game_root.join("plugins");
+    if !src_root.is_dir() {
+        return Ok(0);
+    }
+    fn walk(src: &Path, dst: &Path, depth: u32, copied: &mut usize) -> Result<(), String> {
+        if depth > 4 {
+            return Ok(());
+        }
+        std::fs::create_dir_all(dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        let rd = std::fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))?;
+        for ent in rd {
+            let ent = ent.map_err(|e| e.to_string())?;
+            let ft = ent.file_type().map_err(|e| e.to_string())?;
+            let s = ent.path();
+            let d = dst.join(ent.file_name());
+            if ft.is_dir() {
+                walk(&s, &d, depth + 1, copied)?;
+            } else if ft.is_file() && !d.exists() {
+                std::fs::copy(&s, &d).map_err(|e| format!("{} -> {}: {e}", s.display(), d.display()))?;
+                *copied += 1;
+            }
+        }
+        Ok(())
+    }
+    let mut copied = 0usize;
+    walk(&src_root, &write_root.join("plugins"), 0, &mut copied)?;
+    Ok(copied)
 }
 
 #[cfg(test)]
@@ -445,6 +511,88 @@ pub unsafe extern "C" fn era_bridge_decode_snapshot(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn era_bridge_frame_json(h: *mut BridgeHandle, out_len: *mut usize) -> *mut u8 {
+    if h.is_null() {
+        return out_bytes(b"{\"lines\":[],\"buttons\":[]}".to_vec(), out_len);
+    }
+    let handle = &mut *h;
+    let v = match handle.session.as_deref() {
+        Some(s) => match catch_unwind(AssertUnwindSafe(|| s.frame_json())) {
+            Ok(v) => v,
+            Err(_) => {
+                handle.last_error = "era-bridge frame_json panicked".to_string();
+                json!({"lines": [], "buttons": [], "error": handle.last_error})
+            }
+        },
+        None => json!({"lines": [], "buttons": [], "error": handle.last_error}),
+    };
+    out_bytes(serde_json::to_vec(&v).unwrap_or_default(), out_len)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn era_bridge_submit_button_int(h: *mut BridgeHandle, value: i64) -> i32 {
+    if h.is_null() {
+        return -1;
+    }
+    match (*h).session.as_deref_mut() {
+        Some(s) => {
+            s.submit_button("int", value, "");
+            0
+        }
+        None => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn era_bridge_submit_button_str(h: *mut BridgeHandle, text: *const c_char) -> i32 {
+    if h.is_null() {
+        return -1;
+    }
+    let val = read_cstr(text);
+    match (*h).session.as_deref_mut() {
+        Some(s) => {
+            s.submit_button("str", 0, &val);
+            0
+        }
+        None => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn era_bridge_submit_any_key(h: *mut BridgeHandle) -> i32 {
+    if h.is_null() {
+        return -1;
+    }
+    match (*h).session.as_deref_mut() {
+        Some(s) => {
+            s.submit_any_key();
+            0
+        }
+        None => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn era_bridge_call_function(h: *mut BridgeHandle, name: *const c_char) -> i32 {
+    if h.is_null() {
+        return -1;
+    }
+    let fname = read_cstr(name);
+    let handle = &mut *h;
+    let now_ms = handle.now_ms;
+    match handle.session.as_deref_mut() {
+        Some(s) => match s.call_func(&fname, now_ms) {
+            Ok(()) => 0,
+            Err(e) => {
+                handle.last_error = e;
+                -1
+            }
+        },
+        None => -1,
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn era_bridge_last_error(h: *const BridgeHandle) -> *mut c_char {
     let msg = if h.is_null() {
         "null handle".to_string()
@@ -623,6 +771,15 @@ mod tests {
             let mut len: usize = 0;
             let txt1 = String::from_utf8_lossy(&take_bytes(era_bridge_take_console(hp, &mut len), len)).into_owned();
             assert!(txt1.contains("mini-title-line"), "expected mini-title-line from real erbc, got: {txt1:?}");
+
+            let frame: serde_json::Value = serde_json::from_slice(&take_bytes(era_bridge_frame_json(hp, &mut len), len)).expect("valid frame JSON");
+            assert_eq!(frame["state_code"].as_i64().unwrap_or(-1), frame["state"].as_i64().unwrap_or(-2));
+            assert_eq!(frame["lines"].as_array().map(|a| !a.is_empty()).unwrap_or(false), true, "frame lines non-empty");
+            let joined: String = frame["lines"].as_array().unwrap().iter()
+                .flat_map(|l| l["spans"].as_array().unwrap().iter())
+                .map(|sp| sp["t"].as_str().unwrap_or("").to_string())
+                .collect();
+            assert!(joined.contains("mini-title-line"), "frame spans contain visible line text, got {joined:?}");
 
             assert_eq!(era_bridge_submit_choice(hp, 0), 0);
             let st = era_bridge_tick(hp, 16);

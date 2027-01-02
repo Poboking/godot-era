@@ -72,6 +72,16 @@ $custom = "D:/DSH/oss/godot/bin/godot.windows.template_debug.x86_64.console.exe"
   - `era_save_slot_row.tscn`（`EraSaveSlotRow`）：存读档行，检查器填 `slot`，脚本里调 `bind_app(app, caption)` 即自动读写档，也可只监听 `save_requested` / `load_requested` 信号。
 - 自定义弹页：根节点脚本继承 `EraScreenPage`，在 `.tscn` 里摆好控件并连接按钮到 `close(...)`，数据在 `_ready` 里从 `page_args` 读取；用 `app.open_screen_page(场景, 参数)` 打开（参考 `guild-quest` 账簿页与 `classic-slg` 存档页）。
 
+### 运行旧 ERB 游戏（Legacy 过渡）
+
+使用已链接 `modules/era` 的自定义 Godot 4.8 打开内置运行场景，可直接游玩已用 Rusera `erbcc`（strict）编译出 `program.erbc` / `program.meta` / `program.stmt.idx` 三件套的旧 Era 游戏：
+
+```powershell
+& $customGodot --path (Get-Location).Path res://addons/era/legacy/era_legacy_player.tscn -- --legacy-root=<游戏根目录> --legacy-erbc=<erbc.v1目录> --legacy-write-root=<存档隔离目录>
+```
+
+界面为可点击 BBCode 控制台（颜色/按钮直点、文本/数值输入、任意键继续、快照存读、重开），原游戏目录只读不写。详情与已验证边界见 [docs/compatibility.md](docs/compatibility.md)。
+
 兼容度、`.erakojo` 指令全集与 Legacy ERB 桥边界见 [docs/compatibility.md](docs/compatibility.md)。模板 zip 可从 GitHub Releases 下载，解压后用官方 Godot 4.8 导入 `project.godot` 即可。
 
 ## 本地验证（PowerShell 7）
